@@ -10,6 +10,31 @@ image:
   alt: Cold Start 의 세 가지 비용과 각각의 처방
 ---
 
+<style>
+/* 이 글에만 적용되는 레이아웃 보정 (테마 파일은 건드리지 않음) */
+@media (min-width: 1200px) {
+  #main-wrapper > .container { max-width: 1400px; }
+  /* 본문 텍스트는 한 줄이 너무 길어지지 않게 상한을 둔다 */
+  .post .content > p,
+  .post .content > ul,
+  .post .content > ol,
+  .post .content > blockquote { max-width: 1000px; }
+}
+@media (min-width: 1650px) {
+  #main-wrapper > .container { max-width: 1680px; }
+}
+/* 다이어그램은 컨테이너 폭을 쓰되 과하게 커지지 않도록 */
+.post .content img[src$=".svg"] { width: 100%; height: auto; max-width: 1100px; }
+/* 모바일: 표와 코드가 넘칠 때 가로 스크롤, 글자 크기 보정 */
+@media (max-width: 768px) {
+  .post .content table th,
+  .post .content table td { padding: 0.4rem 0.5rem; font-size: 0.86rem; word-break: keep-all; }
+}
+@media (max-width: 576px) {
+  .post .content pre code { font-size: 0.78rem; }
+}
+</style>
+
 롤링 업데이트가 끝나고 새 파드가 `Ready` 를 보고하면 트래픽이 들어온다. 그런데 첫 요청이 수 초 걸린다. 두 번째부터는 수십 밀리초. 몇 분 지나면 아무 일도 없었던 것처럼 정상으로 돌아온다.
 
 모니터링 그래프에는 배포 시각마다 뾰족한 봉우리가 찍힌다. 재현도 안 되고, 부하가 몰린 것도 아니고, 코드를 되돌려도 똑같다.
