@@ -1,0 +1,64 @@
+<svg preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 470" width="860" height="470" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif">
+  <rect width="860" height="470" fill="#fbfbfa"/>
+
+  <text x="24" y="32" font-size="12" font-weight="700" fill="#1c1917">두 개의 트리거 — 선언이 바뀔 때와 현실이 어긋날 때</text>
+
+  <!-- trigger 1 -->
+  <rect x="24" y="52" width="396" height="128" rx="5" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="40" y="74" font-size="12" font-weight="700" fill="#3730a3">① 선언이 바뀜</text>
+  <text x="40" y="96" font-size="10" fill="#1c1917">사용자가 CR 을 수정한다</text>
+  <text x="40" y="116" font-size="10" fill="#78716c">· 라우팅 규칙 변경</text>
+  <text x="40" y="134" font-size="10" fill="#78716c">· replicas 3 → 5</text>
+  <text x="40" y="152" font-size="10" fill="#78716c">· 신규 서비스 온보딩</text>
+  <text x="240" y="116" font-size="10" font-weight="600" fill="#3730a3">알아채는 방법</text>
+  <text x="240" y="134" font-size="10" fill="#78716c">CR 의 watch 이벤트</text>
+  <text x="240" y="152" font-size="10" fill="#78716c">수십 ms 안에 반응</text>
+
+  <!-- trigger 2 -->
+  <rect x="440" y="52" width="396" height="128" rx="5" fill="#faece7" stroke="#44403c" stroke-width="1.5"/>
+  <text x="456" y="74" font-size="12" font-weight="700" fill="#993c1d">② 현실이 어긋남</text>
+  <text x="456" y="96" font-size="10" fill="#1c1917">사용자는 아무것도 바꾸지 않았다</text>
+  <text x="456" y="116" font-size="10" fill="#78716c">· 파드가 죽음</text>
+  <text x="456" y="134" font-size="10" fill="#78716c">· 인증서 만료 임박</text>
+  <text x="456" y="152" font-size="10" fill="#78716c">· 누가 ConfigMap 을 손으로 수정</text>
+  <text x="656" y="116" font-size="10" font-weight="600" fill="#993c1d">알아채는 방법</text>
+  <text x="656" y="134" font-size="10" fill="#78716c">자식 리소스 watch</text>
+  <text x="656" y="152" font-size="10" fill="#78716c">주기적 resync</text>
+
+  <!-- arrows merge -->
+  <line x1="222" y1="180" x2="222" y2="202" stroke="#44403c" stroke-width="1.5"/>
+  <line x1="638" y1="180" x2="638" y2="202" stroke="#44403c" stroke-width="1.5"/>
+  <line x1="222" y1="202" x2="638" y2="202" stroke="#44403c" stroke-width="1.5"/>
+  <line x1="430" y1="202" x2="430" y2="226" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="430,232 425,222 435,222" fill="#44403c"/>
+
+  <!-- the question -->
+  <rect x="150" y="238" width="560" height="52" rx="5" fill="#fde68a" stroke="#44403c" stroke-width="1.5"/>
+  <text x="430" y="260" font-size="12" font-weight="700" fill="#1c1917" text-anchor="middle">그때 사람이 손으로 해야 하는 일이 있는가?</text>
+  <text x="430" y="280" font-size="10" fill="#78350f" text-anchor="middle">절차를 기억하고 순서대로 수행해야 하는 일</text>
+
+  <!-- branches -->
+  <line x1="300" y1="290" x2="300" y2="326" stroke="#78716c" stroke-width="1.5"/>
+  <polygon points="300,332 295,322 305,322" fill="#78716c"/>
+  <text x="268" y="312" font-size="11" font-weight="600" fill="#78716c" text-anchor="end">없다</text>
+
+  <line x1="560" y1="290" x2="560" y2="326" stroke="#15803d" stroke-width="1.5"/>
+  <polygon points="560,332 555,322 565,322" fill="#15803d"/>
+  <text x="592" y="312" font-size="11" font-weight="600" fill="#15803d">있다</text>
+
+  <!-- no -->
+  <rect x="100" y="338" width="300" height="88" rx="5" fill="#f1efe8" stroke="#a8a29e" stroke-width="1.5"/>
+  <text x="250" y="362" font-size="12" font-weight="700" fill="#1c1917" text-anchor="middle">Operator 가 필요하지 않다</text>
+  <text x="250" y="384" font-size="10" fill="#78716c" text-anchor="middle">Helm · Kustomize · ConfigMap</text>
+  <text x="250" y="404" font-size="10" fill="#78716c" text-anchor="middle">값을 그대로 넣는 수준이면</text>
+  <text x="250" y="418" font-size="10" fill="#78716c" text-anchor="middle">CRD 는 추상만 늘린다</text>
+
+  <!-- yes -->
+  <rect x="440" y="338" width="320" height="88" rx="5" fill="#e1f5ee" stroke="#15803d" stroke-width="1.5"/>
+  <text x="600" y="362" font-size="12" font-weight="700" fill="#0f6e56" text-anchor="middle">Operator 가 값을 한다</text>
+  <text x="600" y="384" font-size="10" fill="#78716c" text-anchor="middle">단, 한 번 돌면 끝이 아니라</text>
+  <text x="600" y="404" font-size="10" fill="#78716c" text-anchor="middle">계속 돌아야 할 때. 특정 시점의</text>
+  <text x="600" y="418" font-size="10" fill="#78716c" text-anchor="middle">작업이면 Cron · Airflow 로 충분</text>
+
+  <text x="24" y="456" font-size="10" fill="#a8a29e">그림 7. Operator 도입 판단</text>
+</svg>
