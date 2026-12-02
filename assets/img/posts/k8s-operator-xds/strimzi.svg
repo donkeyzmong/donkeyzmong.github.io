@@ -1,0 +1,91 @@
+<svg preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 470" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif">
+  <rect width="860" height="470" fill="#fbfbfa"/>
+
+  <text x="430" y="26" font-size="13" font-weight="700" fill="#1c1917" text-anchor="middle">Strimzi — 현실을 바꾸는 손이 다른 Operator</text>
+  <text x="430" y="44" font-size="11" fill="#78716c" text-anchor="middle">istiod 가 xDS 로 push 한다면, Strimzi 는 K8s 리소스를 만들고 Kafka Admin API 를 호출한다</text>
+
+  <!-- user CRs -->
+  <text x="30" y="70" font-size="11" font-weight="700" fill="#1c1917">사용자가 쓰는 CR</text>
+
+  <rect x="30" y="78" width="200" height="88" rx="4" fill="#ccfbf1" stroke="#44403c" stroke-width="1.5"/>
+  <text x="44" y="98" font-size="10" font-weight="700" fill="#115e59">Kafka + KafkaNodePool</text>
+  <text x="44" y="116" font-size="10" fill="#1c1917">version · listeners · storage</text>
+  <text x="44" y="132" font-size="10" fill="#1c1917">replicas: 3 · roles: [broker]</text>
+  <text x="44" y="150" font-size="9" fill="#78716c">클러스터 공통 설정은 Kafka 에,</text>
+  <text x="44" y="162" font-size="9" fill="#78716c">노드별 설정은 NodePool 이 우선</text>
+
+  <rect x="30" y="176" width="200" height="56" rx="4" fill="#ccfbf1" stroke="#44403c" stroke-width="1.5"/>
+  <text x="44" y="196" font-size="10" font-weight="700" fill="#115e59">KafkaTopic</text>
+  <text x="44" y="213" font-size="10" fill="#1c1917">partitions · replicas</text>
+  <text x="44" y="227" font-size="9" fill="#78716c">토픽을 Git 으로 관리하게 된다</text>
+
+  <rect x="30" y="242" width="200" height="56" rx="4" fill="#ccfbf1" stroke="#44403c" stroke-width="1.5"/>
+  <text x="44" y="262" font-size="10" font-weight="700" fill="#115e59">KafkaUser</text>
+  <text x="44" y="279" font-size="10" fill="#1c1917">authentication · ACL</text>
+  <text x="44" y="293" font-size="9" fill="#78716c">CR 하나로 사용자+권한+인증정보</text>
+
+  <!-- operators -->
+  <line x1="230" y1="122" x2="266" y2="122" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="270,122 260,117 260,127" fill="#44403c"/>
+  <line x1="230" y1="204" x2="250" y2="204" stroke="#44403c" stroke-width="1.5"/>
+  <line x1="230" y1="270" x2="250" y2="270" stroke="#44403c" stroke-width="1.5"/>
+  <path d="M 250 204 L 250 290 L 266 290" fill="none" stroke="#44403c" stroke-width="1.5"/>
+  <path d="M 250 270 L 250 290" fill="none" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="270,290 260,285 260,295" fill="#44403c"/>
+
+  <rect x="272" y="86" width="226" height="72" rx="4" fill="#fde68a" stroke="#44403c" stroke-width="1.5"/>
+  <text x="286" y="107" font-size="11" font-weight="700" fill="#854d0e">Cluster Operator</text>
+  <text x="286" y="125" font-size="10" fill="#1c1917">클러스터 생성 · 확장 · 업그레이드</text>
+  <text x="286" y="141" font-size="10" fill="#1c1917">인증서 발급과 자동 갱신</text>
+  <text x="286" y="154" font-size="9" fill="#78716c">reconcile 로 계속 상태를 맞춘다</text>
+
+  <rect x="272" y="256" width="226" height="68" rx="4" fill="#fde68a" stroke="#44403c" stroke-width="1.5"/>
+  <text x="286" y="277" font-size="11" font-weight="700" fill="#854d0e">Entity Operator</text>
+  <text x="286" y="294" font-size="10" fill="#1c1917">Topic Operator · User Operator</text>
+  <text x="286" y="310" font-size="10" fill="#1c1917">Kafka Admin API 를 호출한다</text>
+  <text x="286" y="322" font-size="9" fill="#78716c">kafka-topics.sh 에 접속할 일이 없어진다</text>
+
+  <!-- outputs: k8s resources -->
+  <line x1="498" y1="122" x2="534" y2="122" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="538,122 528,117 528,127" fill="#44403c"/>
+  <text x="516" y="114" font-size="9" fill="#78716c" text-anchor="middle">생성</text>
+
+  <rect x="540" y="60" width="290" height="188" rx="4" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="554" y="81" font-size="11" font-weight="700" fill="#3730a3">Operator 가 만들어내는 K8s 리소스</text>
+  <text x="554" y="100" font-size="10" fill="#1c1917">· StrimziPodSet → Pod (controllers · brokers)</text>
+  <text x="566" y="114" font-size="9" fill="#7f1d1d">StatefulSet 대신 자체 리소스를 만들어 썼다</text>
+  <text x="554" y="132" font-size="10" fill="#1c1917">· PVC — storage 선언을 해석해 Pod 마다</text>
+  <text x="554" y="150" font-size="10" fill="#1c1917">· Service — bootstrap, brokers(Headless)</text>
+  <text x="554" y="168" font-size="10" fill="#1c1917">· Secret — cluster-ca, clients-ca, 브로커 인증서</text>
+  <text x="554" y="186" font-size="10" fill="#1c1917">· ConfigMap — server.properties, 메트릭 설정</text>
+  <line x1="554" y1="196" x2="816" y2="196" stroke="#a5b4fc" stroke-width="1"/>
+  <text x="554" y="214" font-size="10" fill="#1c1917">node.id · 쿼럼 투표자 목록도 자동 계산</text>
+  <text x="554" y="232" font-size="10" font-weight="600" fill="#166534">사용자는 이 중 어느 것도 직접 쓰지 않았다</text>
+  <text x="554" y="244" font-size="9" fill="#78716c">StrimziPodSet 은 내부용이라 손대면 안 된다</text>
+
+  <line x1="498" y1="290" x2="534" y2="290" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="538,290 528,285 528,295" fill="#44403c"/>
+
+  <rect x="540" y="256" width="290" height="68" rx="4" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="554" y="277" font-size="11" font-weight="700" fill="#3730a3">실제 Kafka 클러스터 내부 상태</text>
+  <text x="554" y="295" font-size="10" fill="#1c1917">토픽 · 파티션 · ACL · 사용자</text>
+  <text x="554" y="312" font-size="9" fill="#78716c">K8s 가 모르는 영역이라 Admin API 로 직접 맞춘다</text>
+
+  <!-- operational knowledge -->
+  <rect x="30" y="340" width="400" height="118" rx="4" fill="#ffffff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="46" y="361" font-size="11" font-weight="700" fill="#1c1917">코드로 옮겨진 운영 지식 — 이게 Operator 의 본질</text>
+  <text x="46" y="381" font-size="10" fill="#1c1917">· 업그레이드: 컨트롤러 → 브로커 순, 한 번에 한 대</text>
+  <text x="58" y="394" font-size="9" fill="#78716c">ISR 이 회복될 때까지 기다리고 프로토콜 버전을 단계적으로 전환</text>
+  <text x="46" y="412" font-size="10" fill="#1c1917">· 인증서: 만기 전에 갱신하고 해당 Pod 만 순차 재시작</text>
+  <text x="58" y="425" font-size="9" fill="#78716c">아무도 요청하지 않았는데 한다 — 루프가 계속 도니까</text>
+  <text x="46" y="443" font-size="10" fill="#1c1917">· 쿼럼 제약: 컨트롤러 역할 노드 풀은 스케일링 불가</text>
+  <text x="58" y="455" font-size="9" fill="#78716c">잘못된 선언을 API 레벨에서 막는 것도 역할이다</text>
+
+  <rect x="440" y="340" width="390" height="118" rx="4" fill="#fee2e2" stroke="#44403c" stroke-width="1.5"/>
+  <text x="456" y="361" font-size="11" font-weight="700" fill="#7f1d1d">자동화하지 않은 것도 설계 판단이다</text>
+  <text x="456" y="381" font-size="10" fill="#1c1917">브로커를 3 → 5 로 늘리면 Pod · PVC · 인증서는 늘어나지만</text>
+  <text x="456" y="398" font-size="10" fill="#1c1917">기존 파티션은 그대로 남는다. 데이터는 따라가지 않는다.</text>
+  <text x="456" y="418" font-size="10" fill="#1c1917">재분배는 KafkaRebalance CR 로 <tspan font-weight="600">따로 선언</tspan>하게 해두었다.</text>
+  <text x="456" y="438" font-size="10" fill="#78716c">증설과 재분배를 별개 관심사로 분리한 것 — 무엇을 자동화하고</text>
+  <text x="456" y="452" font-size="10" fill="#78716c">무엇은 사용자가 의도적으로 결정하게 둘지의 선택이다.</text>
+</svg>

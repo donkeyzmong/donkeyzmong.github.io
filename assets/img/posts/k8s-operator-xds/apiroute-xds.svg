@@ -1,0 +1,78 @@
+<svg preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 440" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif">
+  <rect width="860" height="440" fill="#fbfbfa"/>
+
+  <text x="430" y="26" font-size="13" font-weight="700" fill="#1c1917" text-anchor="middle">ApiRoute CR 하나가 Envoy 설정이 되기까지</text>
+
+  <!-- user -->
+  <rect x="30" y="50" width="200" height="92" rx="4" fill="#ccfbf1" stroke="#44403c" stroke-width="1.5"/>
+  <text x="46" y="71" font-size="11" font-weight="700" fill="#115e59">사용자가 쓰는 것</text>
+  <text x="46" y="90" font-size="10" fill="#1c1917" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">kind: ApiRoute</text>
+  <text x="46" y="105" font-size="10" fill="#1c1917" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">path: /v1/assets</text>
+  <text x="46" y="120" font-size="10" fill="#1c1917" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">backend: asset-api</text>
+  <text x="46" y="136" font-size="10" fill="#78716c">Envoy 를 몰라도 된다</text>
+
+  <line x1="230" y1="96" x2="266" y2="96" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="270,96 260,91 260,101" fill="#44403c"/>
+  <text x="248" y="88" font-size="9" fill="#78716c" text-anchor="middle">apply</text>
+
+  <!-- api server -->
+  <rect x="272" y="50" width="176" height="92" rx="4" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="288" y="71" font-size="11" font-weight="700" fill="#3730a3">K8s API Server</text>
+  <text x="288" y="90" font-size="10" fill="#1c1917">스키마 검증 → etcd 저장</text>
+  <text x="288" y="106" font-size="10" fill="#1c1917">RBAC · 변경 이력</text>
+  <text x="288" y="126" font-size="10" fill="#78716c">정책 저장소 역할을</text>
+  <text x="288" y="138" font-size="10" fill="#78716c">여기가 대신한다</text>
+
+  <line x1="448" y1="96" x2="484" y2="96" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="488,96 478,91 478,101" fill="#44403c"/>
+  <text x="466" y="88" font-size="9" fill="#78716c" text-anchor="middle">watch</text>
+
+  <!-- controller -->
+  <rect x="490" y="50" width="340" height="160" rx="4" fill="#fde68a" stroke="#44403c" stroke-width="1.5"/>
+  <text x="506" y="71" font-size="11" font-weight="700" fill="#854d0e">Controller = xDS 컨트롤 플레인</text>
+  <text x="506" y="86" font-size="10" fill="#78716c">reconcile(resource, context)</text>
+  <line x1="506" y1="94" x2="814" y2="94" stroke="#fcd34d" stroke-width="1"/>
+  <text x="506" y="112" font-size="10" fill="#1c1917">① ApiRoute 를 하나가 아니라 전체 List 로 읽는다</text>
+  <text x="506" y="130" font-size="10" fill="#1c1917">② Envoy 리소스로 변환 (Route · Cluster · Listener)</text>
+  <text x="506" y="148" font-size="10" fill="#1c1917">③ 버전 = 내용의 SHA 해시</text>
+  <text x="506" y="166" font-size="10" fill="#1c1917">④ 스냅샷을 통째로 교체 — 부분 수정하지 않는다</text>
+  <text x="506" y="184" font-size="10" fill="#1c1917">⑤ status 에 accepted · pushedAt 기록</text>
+  <text x="506" y="202" font-size="10" font-weight="600" fill="#166534">전체 재구성이므로 자동으로 멱등 · 삭제 처리도 공짜</text>
+
+  <!-- endpoints watch -->
+  <rect x="272" y="166" width="176" height="56" rx="4" fill="#ffffff" stroke="#44403c" stroke-width="1.2"/>
+  <text x="288" y="186" font-size="10" font-weight="600" fill="#1c1917">corev1.Endpoints</text>
+  <text x="288" y="203" font-size="10" fill="#78716c">백엔드 Pod 가 뜨고 죽는 것</text>
+  <text x="288" y="216" font-size="10" fill="#78716c">CR 과 무관하게 일어난다</text>
+  <path d="M 448 194 L 470 194 L 470 150 L 486 150" fill="none" stroke="#44403c" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <polygon points="490,150 480,145 480,155" fill="#44403c"/>
+  <text x="470" y="236" font-size="9" fill="#78716c" text-anchor="middle">이것도 watch 대상 → EDS 갱신</text>
+
+  <!-- xds push -->
+  <line x1="660" y1="210" x2="660" y2="248" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="660,252 655,242 665,242" fill="#44403c"/>
+  <text x="676" y="234" font-size="10" fill="#78716c">xDS gRPC stream</text>
+
+  <!-- envoy -->
+  <rect x="490" y="256" width="340" height="104" rx="4" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="506" y="277" font-size="11" font-weight="700" fill="#3730a3">Envoy — 데이터 플레인</text>
+  <text x="506" y="296" font-size="10" fill="#1c1917">LDS 리스너 · RDS 라우트 · CDS 클러스터 · EDS 엔드포인트</text>
+  <line x1="506" y1="306" x2="814" y2="306" stroke="#a5b4fc" stroke-width="1"/>
+  <text x="506" y="324" font-size="10" fill="#1c1917">받은 스냅샷으로 자기 설정을 교체한다</text>
+  <text x="506" y="342" font-size="10" font-weight="600" fill="#166534">설정 파일 재배포도, 프로세스 재시작도 없다</text>
+  <text x="506" y="356" font-size="9" fill="#78716c">버전이 같으면 아무것도 다시 받지 않는다</text>
+
+  <!-- traffic -->
+  <rect x="30" y="256" width="200" height="104" rx="4" fill="#f5f5f4" stroke="#44403c" stroke-width="1.2"/>
+  <text x="46" y="277" font-size="11" font-weight="700" fill="#44403c">클라이언트 트래픽</text>
+  <text x="46" y="296" font-size="10" fill="#1c1917">GET /v1/assets</text>
+  <text x="46" y="316" font-size="10" fill="#78716c">RateLimit · timeout 적용</text>
+  <text x="46" y="334" font-size="10" fill="#78716c">asset-api 로 프록시</text>
+  <line x1="230" y1="308" x2="486" y2="308" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="490,308 480,303 480,313" fill="#44403c"/>
+
+  <!-- bottom insight -->
+  <rect x="30" y="382" width="800" height="48" rx="4" fill="#ffffff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="46" y="403" font-size="11" font-weight="700" fill="#1c1917">직접 만든 컨트롤 플레인과 달라지는 지점은 왼쪽 두 칸뿐이다</text>
+  <text x="46" y="421" font-size="11" fill="#1c1917">정책 저장소가 DB 에서 K8s API 서버로, 트리거가 폴링에서 watch 로 바뀐다. 변환과 push 는 그대로 쓴다.</text>
+</svg>

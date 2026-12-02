@@ -1,0 +1,78 @@
+<svg preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 430" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif">
+  <rect width="860" height="430" fill="#fbfbfa"/>
+
+  <text x="430" y="26" font-size="13" font-weight="700" fill="#1c1917" text-anchor="middle">CRD 는 타입, CR 은 인스턴스, Controller 는 그 타입을 실제로 구현하는 쪽</text>
+
+  <!-- CRD -->
+  <rect x="30" y="54" width="240" height="118" rx="4" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="46" y="76" font-size="12" font-weight="700" fill="#3730a3">CRD — Definition</text>
+  <text x="46" y="94" font-size="11" fill="#78716c">타입을 등록한다 · 한 번만</text>
+  <line x1="46" y1="104" x2="254" y2="104" stroke="#a5b4fc" stroke-width="1"/>
+  <text x="46" y="122" font-size="11" fill="#1c1917" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">kind: ApiRoute</text>
+  <text x="46" y="139" font-size="11" fill="#1c1917" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">timeoutSeconds:</text>
+  <text x="46" y="155" font-size="11" fill="#1c1917" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">  maximum: 30</text>
+  <text x="46" y="167" font-size="10" fill="#7f1d1d">↑ 정책을 API 레벨에서 강제</text>
+
+  <!-- what you get free -->
+  <rect x="310" y="54" width="240" height="118" rx="4" fill="#ffffff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="326" y="76" font-size="12" font-weight="700" fill="#1c1917">등록하면 공짜로 생기는 것</text>
+  <text x="326" y="96" font-size="10" fill="#1c1917">· REST 엔드포인트 · etcd 영속화</text>
+  <text x="326" y="113" font-size="10" fill="#1c1917">· 스키마 검증 (잘못된 값 거부)</text>
+  <text x="326" y="130" font-size="10" fill="#1c1917">· kubectl get / describe / edit</text>
+  <text x="326" y="147" font-size="10" fill="#1c1917">· RBAC 권한 제어</text>
+  <text x="326" y="164" font-size="10" fill="#1c1917">· watch 변경 이벤트 스트림</text>
+
+  <!-- warning -->
+  <rect x="590" y="54" width="240" height="118" rx="4" fill="#fee2e2" stroke="#44403c" stroke-width="1.5"/>
+  <text x="606" y="76" font-size="12" font-weight="700" fill="#7f1d1d">CRD 가 해주지 않는 것</text>
+  <text x="606" y="96" font-size="11" font-weight="600" fill="#1c1917">실제 동작</text>
+  <text x="606" y="116" font-size="10" fill="#1c1917">replicas: 3 을 선언해도</text>
+  <text x="606" y="132" font-size="10" fill="#1c1917">Pod 는 한 개도 생기지 않는다.</text>
+  <text x="606" y="152" font-size="10" fill="#78716c">etcd 에 YAML 한 장이</text>
+  <text x="606" y="166" font-size="10" fill="#78716c">저장됐을 뿐이다.</text>
+
+  <line x1="270" y1="113" x2="306" y2="113" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="310,113 300,108 300,118" fill="#44403c"/>
+
+  <!-- CR instances -->
+  <line x1="150" y1="172" x2="150" y2="208" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="150,212 145,202 155,202" fill="#44403c"/>
+  <text x="166" y="196" font-size="10" fill="#78716c">이 타입으로</text>
+
+  <text x="30" y="232" font-size="12" font-weight="700" fill="#1c1917">CR — 그 타입의 인스턴스 · 사용자가 필요할 때마다</text>
+
+  <rect x="30" y="242" width="170" height="64" rx="4" fill="#ccfbf1" stroke="#44403c" stroke-width="1.5"/>
+  <text x="44" y="262" font-size="11" font-weight="600" fill="#115e59">asset-query</text>
+  <text x="44" y="280" font-size="10" fill="#1c1917">/v1/assets → asset-api</text>
+  <text x="44" y="296" font-size="10" fill="#78716c">100 req/s</text>
+
+  <rect x="212" y="242" width="170" height="64" rx="4" fill="#ccfbf1" stroke="#44403c" stroke-width="1.5"/>
+  <text x="226" y="262" font-size="11" font-weight="600" fill="#115e59">ledger-query</text>
+  <text x="226" y="280" font-size="10" fill="#1c1917">/v1/ledger → ledger-api</text>
+  <text x="226" y="296" font-size="10" fill="#78716c">20 req/s</text>
+
+  <rect x="394" y="242" width="170" height="64" rx="4" fill="#ccfbf1" stroke="#44403c" stroke-width="1.5"/>
+  <text x="408" y="262" font-size="11" font-weight="600" fill="#115e59">stat-query</text>
+  <text x="408" y="280" font-size="10" fill="#1c1917">/v1/stats → stat-api</text>
+  <text x="408" y="296" font-size="10" fill="#78716c">500 req/s</text>
+
+  <text x="576" y="278" font-size="11" fill="#78716c">같은 CRD 로</text>
+  <text x="576" y="294" font-size="11" fill="#78716c">CR 은 여러 개</text>
+
+  <!-- controller -->
+  <line x1="297" y1="306" x2="297" y2="332" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="297,336 292,326 302,326" fill="#44403c"/>
+  <text x="313" y="324" font-size="10" fill="#78716c">watch</text>
+
+  <rect x="30" y="340" width="534" height="70" rx="4" fill="#fde68a" stroke="#44403c" stroke-width="1.5"/>
+  <text x="46" y="362" font-size="12" font-weight="700" fill="#854d0e">Controller — CR 을 보고 현실을 맞추는 쪽</text>
+  <text x="46" y="382" font-size="11" fill="#1c1917">reconcile 루프를 돌면서 실제로 Pod 를 만들거나, 외부 시스템 설정을 바꾼다.</text>
+  <text x="46" y="400" font-size="11" font-weight="600" fill="#854d0e">CRD + Controller = Operator</text>
+
+  <!-- analogy -->
+  <rect x="590" y="340" width="240" height="70" rx="4" fill="#f5f5f4" stroke="#44403c" stroke-width="1.2"/>
+  <text x="606" y="361" font-size="11" font-weight="700" fill="#44403c">비유</text>
+  <text x="606" y="379" font-size="10" fill="#1c1917">CRD = 메뉴판에 항목을 올리기</text>
+  <text x="606" y="394" font-size="10" fill="#1c1917">CR = 손님의 주문서</text>
+  <text x="606" y="406" font-size="10" fill="#1c1917">Controller = 주방장</text>
+</svg>

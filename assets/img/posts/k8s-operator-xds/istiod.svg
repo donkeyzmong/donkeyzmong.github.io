@@ -1,0 +1,104 @@
+<svg preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 460" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif">
+  <rect width="860" height="460" fill="#fbfbfa"/>
+
+  <text x="430" y="26" font-size="13" font-weight="700" fill="#1c1917" text-anchor="middle">istiod — 같은 구조의 가장 유명한 구현체</text>
+  <text x="430" y="44" font-size="11" fill="#78716c" text-anchor="middle">CRD 를 watch 해서 xDS 로 변환해 Envoy 에 push 한다. 앞의 ApiRoute 예제와 골격이 같다</text>
+
+  <!-- inputs -->
+  <text x="30" y="70" font-size="11" font-weight="700" fill="#1c1917">입력 — 원하는 상태</text>
+  <rect x="30" y="78" width="196" height="156" rx="4" fill="#ccfbf1" stroke="#44403c" stroke-width="1.5"/>
+  <text x="44" y="98" font-size="10" font-weight="600" fill="#115e59">Istio CRD (사용자 선언)</text>
+  <text x="44" y="116" font-size="10" fill="#1c1917">· VirtualService</text>
+  <text x="44" y="132" font-size="10" fill="#1c1917">· DestinationRule</text>
+  <text x="44" y="148" font-size="10" fill="#1c1917">· Gateway · ServiceEntry</text>
+  <text x="44" y="164" font-size="10" fill="#1c1917">· AuthorizationPolicy</text>
+  <line x1="44" y1="174" x2="212" y2="174" stroke="#5eead4" stroke-width="1"/>
+  <text x="44" y="192" font-size="10" font-weight="600" fill="#115e59">K8s 기본 리소스</text>
+  <text x="44" y="208" font-size="10" fill="#1c1917">· Service · Endpoints</text>
+  <text x="44" y="224" font-size="10" fill="#78716c">Pod 가 뜨고 죽는 것도 입력</text>
+
+  <line x1="226" y1="156" x2="262" y2="156" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="266,156 256,151 256,161" fill="#44403c"/>
+  <text x="244" y="148" font-size="9" fill="#78716c" text-anchor="middle">watch</text>
+
+  <!-- istiod internals -->
+  <rect x="268" y="60" width="300" height="236" rx="4" fill="#fde68a" stroke="#44403c" stroke-width="1.5"/>
+  <text x="284" y="81" font-size="12" font-weight="700" fill="#854d0e">istiod</text>
+  <text x="284" y="96" font-size="9" fill="#78716c">예전의 Pilot · Citadel · Galley 가 한 바이너리로 합쳐진 것</text>
+
+  <rect x="284" y="106" width="268" height="40" rx="3" fill="#ffffff" stroke="#44403c" stroke-width="1.2"/>
+  <text x="296" y="123" font-size="10" font-weight="600" fill="#1c1917">① Config Controller</text>
+  <text x="296" y="138" font-size="9" fill="#78716c">watch 이벤트 수신 → 내부 모델로 변환</text>
+
+  <line x1="418" y1="146" x2="418" y2="156" stroke="#44403c" stroke-width="1.2"/>
+  <polygon points="418,160 413,150 423,150" fill="#44403c"/>
+
+  <rect x="284" y="162" width="268" height="40" rx="3" fill="#ffffff" stroke="#44403c" stroke-width="1.2"/>
+  <text x="296" y="179" font-size="10" font-weight="600" fill="#1c1917">② debounce (기본 100ms)</text>
+  <text x="296" y="194" font-size="9" fill="#78716c">롤아웃 중 이벤트 폭주를 한 번의 push 로 묶는다</text>
+
+  <line x1="418" y1="202" x2="418" y2="212" stroke="#44403c" stroke-width="1.2"/>
+  <polygon points="418,216 413,206 423,206" fill="#44403c"/>
+
+  <rect x="284" y="218" width="268" height="62" rx="3" fill="#ffffff" stroke="#44403c" stroke-width="1.2"/>
+  <text x="296" y="235" font-size="10" font-weight="600" fill="#1c1917">③ PushContext 구성 + xDS 생성</text>
+  <text x="296" y="250" font-size="9" fill="#78716c">match 규칙 평가 · 트래픽 정책 적용 · 권한 규칙 반영</text>
+  <text x="296" y="264" font-size="9" fill="#78716c">프록시별로 필요한 리소스만 만들어낸다 (CPU 가 가장 많이 드는 단계)</text>
+  <text x="296" y="276" font-size="9" fill="#7f1d1d">= 앞 예제의 toSnapshot() 에 해당하는 부분</text>
+
+  <!-- mapping -->
+  <text x="596" y="70" font-size="11" font-weight="700" fill="#1c1917">무엇이 무엇으로 바뀌는가</text>
+  <rect x="596" y="78" width="234" height="156" rx="4" fill="#ffffff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="610" y="99" font-size="10" fill="#1c1917">Gateway</text>
+  <text x="712" y="99" font-size="10" fill="#78716c">→</text>
+  <text x="732" y="99" font-size="10" font-weight="600" fill="#3730a3">LDS 리스너</text>
+  <text x="610" y="121" font-size="10" fill="#1c1917">VirtualService</text>
+  <text x="712" y="121" font-size="10" fill="#78716c">→</text>
+  <text x="732" y="121" font-size="10" font-weight="600" fill="#3730a3">RDS 라우트</text>
+  <text x="610" y="143" font-size="10" fill="#1c1917">DestinationRule</text>
+  <text x="712" y="143" font-size="10" fill="#78716c">→</text>
+  <text x="732" y="143" font-size="10" font-weight="600" fill="#3730a3">CDS 클러스터</text>
+  <text x="610" y="165" font-size="10" fill="#1c1917">Endpoints</text>
+  <text x="712" y="165" font-size="10" fill="#78716c">→</text>
+  <text x="732" y="165" font-size="10" font-weight="600" fill="#3730a3">EDS 엔드포인트</text>
+  <text x="610" y="187" font-size="10" fill="#1c1917">인증서 회전</text>
+  <text x="712" y="187" font-size="10" fill="#78716c">→</text>
+  <text x="732" y="187" font-size="10" font-weight="600" fill="#3730a3">SDS 시크릿</text>
+  <line x1="610" y1="198" x2="816" y2="198" stroke="#d6d3d1" stroke-width="1"/>
+  <text x="610" y="216" font-size="9" fill="#78716c">사용자는 Istio 용어로 쓰고,</text>
+  <text x="610" y="228" font-size="9" fill="#78716c">Envoy 용어는 istiod 가 만든다</text>
+
+  <!-- push -->
+  <line x1="418" y1="296" x2="418" y2="326" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="418,330 413,320 423,320" fill="#44403c"/>
+  <text x="434" y="316" font-size="10" fill="#78716c">ADS gRPC stream — 프록시마다 한 개씩 유지</text>
+
+  <!-- data plane -->
+  <rect x="268" y="334" width="300" height="74" rx="4" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="284" y="355" font-size="11" font-weight="700" fill="#3730a3">Envoy 사이드카 · 데이터 플레인</text>
+  <text x="284" y="374" font-size="10" fill="#1c1917">워크로드 Pod 마다 한 개. 트래픽을 가로채 정책을 적용한다.</text>
+  <text x="284" y="392" font-size="10" fill="#78716c">kubectl apply 부터 Envoy 반영까지 보통 1~5초</text>
+
+  <rect x="596" y="334" width="234" height="74" rx="4" fill="#f5f5f4" stroke="#44403c" stroke-width="1.2"/>
+  <text x="610" y="355" font-size="10" font-weight="700" fill="#44403c">확인 명령</text>
+  <text x="610" y="373" font-size="10" fill="#1c1917" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">istioctl proxy-status</text>
+  <text x="610" y="390" font-size="9" fill="#78716c">사이드카들이 컨트롤 플레인과</text>
+  <text x="610" y="402" font-size="9" fill="#78716c">동기화됐는지 먼저 본다</text>
+
+  <!-- caveat -->
+  <rect x="30" y="252" width="196" height="156" rx="4" fill="#fee2e2" stroke="#44403c" stroke-width="1.5"/>
+  <text x="44" y="273" font-size="10" font-weight="700" fill="#7f1d1d">용어 주의</text>
+  <text x="44" y="292" font-size="10" fill="#1c1917">istiod 는 보통 Operator 라</text>
+  <text x="44" y="306" font-size="10" fill="#1c1917">부르지 않고 컨트롤 플레인이라</text>
+  <text x="44" y="320" font-size="10" fill="#1c1917">부른다. 하지만 CRD 를 watch 해</text>
+  <text x="44" y="334" font-size="10" fill="#1c1917">현실을 수렴시키는 동작은</text>
+  <text x="44" y="348" font-size="10" fill="#1c1917">정확히 같은 패턴이다.</text>
+  <line x1="44" y1="358" x2="212" y2="358" stroke="#fca5a5" stroke-width="1"/>
+  <text x="44" y="376" font-size="9" fill="#78716c">IstioOperator CRD 는 별개로</text>
+  <text x="44" y="388" font-size="9" fill="#78716c">Istio 자체의 설치·수명주기용이며</text>
+  <text x="44" y="400" font-size="9" fill="#78716c">지금은 helm / istioctl 로 대체됐다</text>
+
+  <!-- bottom -->
+  <rect x="30" y="422" width="800" height="28" rx="4" fill="#ffffff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="46" y="441" font-size="11" fill="#1c1917">정리하면 — istiod 는 <tspan font-weight="700">Envoy 를 대상으로 reconcile 하는 컨트롤러</tspan>다. 직접 만든 xDS 컨트롤 플레인의 입력부를 CRD 로 바꾼 버전이라고 보면 맞다.</text>
+</svg>
