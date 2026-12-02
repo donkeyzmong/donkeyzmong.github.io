@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 340" width="860" height="340" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif">
+  <rect width="860" height="340" fill="#fbfbfa"/>
+
+  <!-- Tier 0 -->
+  <rect x="40" y="120" width="130" height="66" rx="4" fill="#e7e5e4" stroke="#44403c" stroke-width="1.5"/>
+  <text x="105" y="145" font-size="13" font-weight="700" fill="#1c1917" text-anchor="middle">Tier 0</text>
+  <text x="105" y="163" font-size="11" fill="#1c1917" text-anchor="middle">인터프리터</text>
+  <text x="105" y="178" font-size="10" fill="#78716c" text-anchor="middle">프로파일 수집</text>
+
+  <!-- Tier 3 -->
+  <rect x="290" y="120" width="130" height="66" rx="4" fill="#fde68a" stroke="#44403c" stroke-width="1.5"/>
+  <text x="355" y="145" font-size="13" font-weight="700" fill="#1c1917" text-anchor="middle">Tier 3</text>
+  <text x="355" y="163" font-size="11" fill="#1c1917" text-anchor="middle">C1 + 완전 프로파일링</text>
+  <text x="355" y="178" font-size="10" fill="#78716c" text-anchor="middle">기본 승급 경로</text>
+
+  <!-- Tier 4 -->
+  <rect x="560" y="120" width="130" height="66" rx="4" fill="#bbf7d0" stroke="#44403c" stroke-width="1.5"/>
+  <text x="625" y="145" font-size="13" font-weight="700" fill="#1c1917" text-anchor="middle">Tier 4</text>
+  <text x="625" y="163" font-size="11" fill="#1c1917" text-anchor="middle">C2 최적화</text>
+  <text x="625" y="178" font-size="10" fill="#78716c" text-anchor="middle">피크 성능</text>
+
+  <!-- main arrows -->
+  <line x1="170" y1="153" x2="282" y2="153" stroke="#44403c" stroke-width="2"/>
+  <polygon points="288,153 278,148 278,158" fill="#44403c"/>
+  <circle cx="226" cy="132" r="11" fill="#1c1917"/>
+  <text x="226" y="137" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+
+  <line x1="420" y1="153" x2="552" y2="153" stroke="#44403c" stroke-width="2"/>
+  <polygon points="558,153 548,148 548,158" fill="#44403c"/>
+  <circle cx="486" cy="132" r="11" fill="#1c1917"/>
+  <text x="486" y="137" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+
+  <!-- Tier 1 terminal branch (simple methods) -->
+  <rect x="290" y="34" width="130" height="50" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="355" y="54" font-size="12" font-weight="600" fill="#1c1917" text-anchor="middle">Tier 1</text>
+  <text x="355" y="71" font-size="10" fill="#78716c" text-anchor="middle">C1, 프로파일링 없음</text>
+  <path d="M 120 120 L 120 59 L 282 59" fill="none" stroke="#78716c" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <polygon points="288,59 278,54 278,64" fill="#78716c"/>
+  <circle cx="196" cy="42" r="11" fill="#78716c"/>
+  <text x="196" y="47" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+
+  <!-- Tier 2 detour (C2 queue full) -->
+  <rect x="290" y="226" width="130" height="50" rx="4" fill="#ffffff" stroke="#78716c" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="355" y="246" font-size="12" font-weight="600" fill="#1c1917" text-anchor="middle">Tier 2</text>
+  <text x="355" y="263" font-size="10" fill="#78716c" text-anchor="middle">C1, 제한적 프로파일링</text>
+  <path d="M 120 186 L 120 251 L 282 251" fill="none" stroke="#78716c" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <polygon points="288,251 278,246 278,256" fill="#78716c"/>
+  <path d="M 420 251 L 625 251 L 625 192" fill="none" stroke="#78716c" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <polygon points="625,186 620,196 630,196" fill="#78716c"/>
+  <circle cx="196" cy="234" r="11" fill="#78716c"/>
+  <text x="196" y="239" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+
+  <!-- deoptimization back edge -->
+  <path d="M 600 110 C 540 76, 440 86, 380 110" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+  <polygon points="376,114 382,104 388,112" fill="#dc2626"/>
+  <text x="490" y="100" font-size="11" font-weight="600" fill="#dc2626" text-anchor="middle">역최적화</text>
+  <circle cx="490" cy="80" r="11" fill="#dc2626"/>
+  <text x="490" y="85" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+
+  <!-- threshold labels under arrows -->
+  <text x="226" y="176" font-size="10" fill="#78716c" text-anchor="middle">호출 + 백엣지</text>
+  <text x="226" y="189" font-size="10" fill="#78716c" text-anchor="middle">카운터 임계치</text>
+  <text x="486" y="176" font-size="10" fill="#78716c" text-anchor="middle">더 높은 임계치</text>
+  <text x="486" y="189" font-size="10" fill="#78716c" text-anchor="middle">+ 컴파일 큐 여유</text>
+
+  <!-- right note -->
+  <text x="720" y="140" font-size="11" fill="#166534">여기 도달해야</text>
+  <text x="720" y="156" font-size="11" fill="#166534">인라이닝 · 탈출 분석이</text>
+  <text x="720" y="172" font-size="11" fill="#166534">모두 적용된다</text>
+
+  <text x="40" y="320" font-size="11" fill="#a8a29e">그림 3. Tier 0 에서 Tier 4 까지의 승급 경로 (점선은 조건부 경로)</text>
+</svg>

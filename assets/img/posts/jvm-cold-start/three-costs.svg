@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 420" width="860" height="420" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif">
+  <rect width="860" height="420" fill="#fbfbfa"/>
+
+  <!-- top: the observed symptom -->
+  <rect x="300" y="24" width="260" height="42" rx="4" fill="#fee2e2" stroke="#44403c" stroke-width="1.5"/>
+  <text x="430" y="43" font-size="13" font-weight="600" fill="#1c1917" text-anchor="middle">배포 직후 첫 요청이 느리다</text>
+  <text x="430" y="59" font-size="11" fill="#7f1d1d" text-anchor="middle">하나의 현상처럼 보이지만</text>
+
+  <!-- split arrows -->
+  <line x1="430" y1="66" x2="430" y2="86" stroke="#44403c" stroke-width="1.5"/>
+  <line x1="150" y1="86" x2="710" y2="86" stroke="#44403c" stroke-width="1.5"/>
+  <line x1="150" y1="86" x2="150" y2="108" stroke="#44403c" stroke-width="1.5"/>
+  <line x1="430" y1="86" x2="430" y2="108" stroke="#44403c" stroke-width="1.5"/>
+  <line x1="710" y1="86" x2="710" y2="108" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="150,112 145,102 155,102" fill="#44403c"/>
+  <polygon points="430,112 425,102 435,102" fill="#44403c"/>
+  <polygon points="710,112 705,102 715,102" fill="#44403c"/>
+
+  <!-- cost 1 -->
+  <rect x="30" y="114" width="240" height="118" rx="4" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="46" y="136" font-size="12" font-weight="700" fill="#3730a3">① 클래스 로딩</text>
+  <text x="46" y="153" font-size="11" fill="#1c1917">읽기 · 파싱 · 검증 · 초기화</text>
+  <text x="46" y="170" font-size="11" fill="#1c1917">1만~3만 개 클래스</text>
+  <line x1="46" y1="180" x2="254" y2="180" stroke="#a5b4fc" stroke-width="1"/>
+  <text x="46" y="197" font-size="11" font-weight="600" fill="#3730a3">성격: startup</text>
+  <text x="46" y="214" font-size="11" fill="#7f1d1d">부하를 줘도 줄지 않음</text>
+
+  <!-- cost 2 -->
+  <rect x="310" y="114" width="240" height="118" rx="4" fill="#fde68a" stroke="#44403c" stroke-width="1.5"/>
+  <text x="326" y="136" font-size="12" font-weight="700" fill="#854d0e">② JIT 승급</text>
+  <text x="326" y="153" font-size="11" fill="#1c1917">인터프리터 → C1 → C2</text>
+  <text x="326" y="170" font-size="11" fill="#1c1917">프로파일 수집이 전제</text>
+  <line x1="326" y1="180" x2="534" y2="180" stroke="#fcd34d" stroke-width="1"/>
+  <text x="326" y="197" font-size="11" font-weight="600" fill="#854d0e">성격: warmup</text>
+  <text x="326" y="214" font-size="11" fill="#166534">호출 횟수로 해결</text>
+
+  <!-- cost 3 -->
+  <rect x="590" y="114" width="240" height="118" rx="4" fill="#ccfbf1" stroke="#44403c" stroke-width="1.5"/>
+  <text x="606" y="136" font-size="12" font-weight="700" fill="#115e59">③ 프레임워크 초기화</text>
+  <text x="606" y="153" font-size="11" fill="#1c1917">Jackson · 프록시 생성</text>
+  <text x="606" y="170" font-size="11" fill="#1c1917">Validation · 쿼리 플랜</text>
+  <line x1="606" y1="180" x2="814" y2="180" stroke="#5eead4" stroke-width="1"/>
+  <text x="606" y="197" font-size="11" font-weight="600" fill="#115e59">성격: warmup</text>
+  <text x="606" y="214" font-size="11" fill="#166534">실제 DTO 경로 통과</text>
+
+  <!-- arrows down to remedies -->
+  <line x1="150" y1="232" x2="150" y2="276" stroke="#44403c" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <polygon points="150,280 145,270 155,270" fill="#44403c"/>
+  <line x1="430" y1="232" x2="430" y2="276" stroke="#44403c" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <polygon points="430,280 425,270 435,270" fill="#44403c"/>
+  <line x1="710" y1="232" x2="710" y2="276" stroke="#44403c" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <polygon points="710,280 705,270 715,270" fill="#44403c"/>
+
+  <!-- remedies -->
+  <rect x="30" y="282" width="240" height="64" rx="4" fill="#ffffff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="150" y="304" font-size="12" font-weight="600" fill="#1c1917" text-anchor="middle">AppCDS · Leyden AOT</text>
+  <text x="150" y="324" font-size="11" fill="#78716c" text-anchor="middle">빌드 시점에 아카이브 생성</text>
+  <text x="150" y="339" font-size="11" fill="#78716c" text-anchor="middle">이미지에 포함</text>
+
+  <rect x="310" y="282" width="240" height="64" rx="4" fill="#ffffff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="430" y="304" font-size="12" font-weight="600" fill="#1c1917" text-anchor="middle">부하 주입</text>
+  <text x="430" y="324" font-size="11" fill="#78716c" text-anchor="middle">postStart + Hurl</text>
+  <text x="430" y="339" font-size="11" fill="#78716c" text-anchor="middle">ConfigMap 으로 외부화</text>
+
+  <rect x="590" y="282" width="240" height="64" rx="4" fill="#ffffff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="710" y="304" font-size="12" font-weight="600" fill="#1c1917" text-anchor="middle">부하 주입 + 앱 내부</text>
+  <text x="710" y="324" font-size="11" fill="#78716c" text-anchor="middle">쓰기 경로는 롤백으로</text>
+  <text x="710" y="339" font-size="11" fill="#78716c" text-anchor="middle">쿼리 경로 통과</text>
+
+  <!-- environment band -->
+  <rect x="30" y="362" width="800" height="34" rx="4" fill="#f5f5f4" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="430" y="384" font-size="12" fill="#1c1917" text-anchor="middle">환경: CPU limit 이 낮으면 ②③ 의 모든 조치가 CFS 스로틀링에 무력화된다</text>
+
+  <text x="30" y="414" font-size="11" fill="#a8a29e">그림 2. 세 가지 비용과 각각의 처방</text>
+</svg>

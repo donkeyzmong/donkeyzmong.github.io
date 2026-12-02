@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 420" width="860" height="420" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif">
+  <rect width="860" height="420" fill="#fbfbfa"/>
+
+  <!-- lifelines -->
+  <g stroke="#d6d3d1" stroke-width="1.5" stroke-dasharray="4 4">
+    <line x1="110" y1="68" x2="110" y2="356"/>
+    <line x1="330" y1="68" x2="330" y2="356"/>
+    <line x1="550" y1="68" x2="550" y2="356"/>
+    <line x1="760" y1="68" x2="760" y2="356"/>
+  </g>
+
+  <!-- actor headers -->
+  <rect x="40" y="26" width="140" height="34" rx="4" fill="#e7e5e4" stroke="#44403c" stroke-width="1.5"/>
+  <text x="110" y="48" font-size="12" font-weight="600" fill="#1c1917" text-anchor="middle">kubelet</text>
+
+  <rect x="260" y="26" width="140" height="34" rx="4" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="330" y="48" font-size="12" font-weight="600" fill="#1c1917" text-anchor="middle">app 컨테이너</text>
+
+  <rect x="480" y="26" width="140" height="34" rx="4" fill="#fde68a" stroke="#44403c" stroke-width="1.5"/>
+  <text x="550" y="48" font-size="12" font-weight="600" fill="#1c1917" text-anchor="middle">postStart 훅</text>
+
+  <rect x="690" y="26" width="140" height="34" rx="4" fill="#ccfbf1" stroke="#44403c" stroke-width="1.5"/>
+  <text x="760" y="48" font-size="12" font-weight="600" fill="#1c1917" text-anchor="middle">Service / LB</text>
+
+  <!-- step 1: container created, entrypoint + hook simultaneously -->
+  <circle cx="60" cy="92" r="10" fill="#1c1917"/>
+  <text x="60" y="96" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+  <line x1="110" y1="92" x2="322" y2="92" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="328,92 318,87 318,97" fill="#44403c"/>
+  <text x="216" y="86" font-size="11" fill="#1c1917" text-anchor="middle">컨테이너 생성 · ENTRYPOINT</text>
+
+  <line x1="110" y1="118" x2="542" y2="118" stroke="#44403c" stroke-width="1.5"/>
+  <polygon points="548,118 538,113 538,123" fill="#44403c"/>
+  <text x="330" y="112" font-size="11" fill="#b45309" text-anchor="middle">동시에 훅 트리거 — 앱이 아직 안 떴을 수 있다</text>
+
+  <!-- step 2: hook polls -->
+  <circle cx="60" cy="158" r="10" fill="#1c1917"/>
+  <text x="60" y="162" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+  <path d="M 550 150 C 470 150, 410 152, 338 158" fill="none" stroke="#78716c" stroke-width="1.5"/>
+  <polygon points="332,159 342,153 343,164" fill="#78716c"/>
+  <text x="444" y="144" font-size="11" fill="#78716c" text-anchor="middle">health/liveness 폴링 (0.5s)</text>
+  <text x="444" y="176" font-size="10" fill="#a8a29e" text-anchor="middle">포트가 열릴 때까지 대기</text>
+
+  <!-- step 3: load -->
+  <circle cx="60" cy="216" r="10" fill="#1c1917"/>
+  <text x="60" y="220" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+  <rect x="340" y="200" width="200" height="34" rx="3" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="440" y="221" font-size="11" fill="#78350f" text-anchor="middle">Hurl: 3,000 회 / 동시 20</text>
+  <path d="M 542 206 L 348 206" fill="none" stroke="#b45309" stroke-width="1.5"/>
+  <polygon points="342,206 352,201 352,211" fill="#b45309"/>
+  <text x="620" y="221" font-size="10" fill="#78716c">JIT 승급 · Jackson</text>
+  <text x="620" y="234" font-size="10" fill="#78716c">프록시 · 쿼리 경로</text>
+
+  <!-- blocked readiness -->
+  <rect x="88" y="196" width="44" height="42" rx="3" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="110" y="213" font-size="10" fill="#991b1b" text-anchor="middle">Ready</text>
+  <text x="110" y="228" font-size="10" font-weight="700" fill="#991b1b" text-anchor="middle">false</text>
+
+  <!-- step 4: hook exits -->
+  <circle cx="60" cy="276" r="10" fill="#1c1917"/>
+  <text x="60" y="280" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+  <line x1="542" y1="276" x2="118" y2="276" stroke="#15803d" stroke-width="1.5"/>
+  <polygon points="112,276 122,271 122,281" fill="#15803d"/>
+  <text x="330" y="270" font-size="11" fill="#15803d" text-anchor="middle">훅 종료 (exit 0) → 컨테이너 Running 완료</text>
+
+  <!-- step 5: traffic -->
+  <circle cx="60" cy="326" r="10" fill="#1c1917"/>
+  <text x="60" y="330" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+  <rect x="88" y="308" width="44" height="36" rx="3" fill="#bbf7d0" stroke="#15803d" stroke-width="1.5"/>
+  <text x="110" y="324" font-size="10" fill="#166534" text-anchor="middle">Ready</text>
+  <text x="110" y="338" font-size="10" font-weight="700" fill="#166534" text-anchor="middle">true</text>
+  <line x1="132" y1="326" x2="752" y2="326" stroke="#15803d" stroke-width="2"/>
+  <polygon points="758,326 748,321 748,331" fill="#15803d"/>
+  <text x="445" y="320" font-size="11" font-weight="600" fill="#15803d" text-anchor="middle">엔드포인트 등록 · 실 트래픽 유입</text>
+
+  <text x="40" y="396" font-size="11" fill="#a8a29e">그림 4. postStart 훅이 readiness 게이트로 동작하는 순서</text>
+</svg>
