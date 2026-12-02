@@ -5,9 +5,6 @@ categories: [Backend, JVM]
 tags: [jvm, jit, warmup, appcds, crac, kubernetes, spring-boot]
 description: 하나의 현상처럼 보이지만 클래스 로딩, JIT 승급, 프레임워크 초기화는 서로 다른 비용이다. 각각의 원인과 처방을 정리했다.
 permalink: /posts/jvm-cold-start-and-warmup/
-image:
-  path: /assets/img/posts/jvm-cold-start/three-costs.svg
-  alt: Cold Start 의 세 가지 비용과 각각의 처방
 ---
 
 <style>

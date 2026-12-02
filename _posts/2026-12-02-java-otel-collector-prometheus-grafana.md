@@ -5,9 +5,6 @@ categories: [Backend, Observability]
 tags: [opentelemetry, otlp, prometheus, grafana, java, kubernetes, monitoring]
 description: 코드 수정 없이 OTel Java Agent 로 메트릭을 뽑아 Collector 를 거쳐 Prometheus 에 적재하고 Grafana 로 보기까지. docker-compose 로 전 구간을 띄워 본다.
 permalink: /posts/java-otel-collector-prometheus-grafana/
-image:
-  path: /assets/img/posts/otel-metrics/pipeline.svg
-  alt: Java Agent 에서 Grafana 까지의 메트릭 수집 경로
 ---
 
 <style>

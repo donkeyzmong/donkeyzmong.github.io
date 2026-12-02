@@ -5,9 +5,6 @@ categories: [Backend, Kubernetes]
 tags: [kubernetes, operator, crd, reconcile, envoy, xds, istio, strimzi, java, control-plane]
 description: Operator 문서를 열면 반드시 나오는 reconcile 을 xDS 컨트롤 플레인과 비교해 정리하고, Envoy 라우팅을 CRD 로 다루는 예제와 istiod · Strimzi 두 구현체를 살펴본다.
 permalink: /posts/k8s-operator-and-envoy-xds/
-image:
-  path: /assets/img/posts/k8s-operator-xds/edge-vs-level.svg
-  alt: xDS 컨트롤 플레인의 edge-triggered 방식과 Operator 의 level-triggered 방식 비교
 ---
 
 <style>
