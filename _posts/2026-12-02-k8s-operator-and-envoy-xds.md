@@ -1,6 +1,6 @@
 ---
 title: "Kubernetes Operator 는 결국 동기화 배치다 - Envoy xDS 로 이해하는 CRD 와 reconcile"
-date: 2026-12-02 14:00:00 +0900
+date: 2026-12-02 11:00:00 +0900
 categories: [Backend, Kubernetes]
 tags: [kubernetes, operator, crd, reconcile, envoy, xds, istio, strimzi, java, control-plane]
 description: reconcile 이라는 단어가 어렵게 느껴진다면, 이미 만들어 본 @Scheduled 동기화 배치에서 출발하면 된다. Envoy xDS 컨트롤 플레인을 Operator 로 옮기는 과정으로 CRD 와 Controller 를 정리했다.
