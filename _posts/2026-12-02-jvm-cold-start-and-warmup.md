@@ -1,8 +1,9 @@
 ---
 title: "JVM 은 Ready 여도 첫 요청이 느리다 - Cold Start 의 세 가지 비용과 Warm-up"
-date: 2026-12-02 11:00:00 +0900
+date: 2026-12-02 09:00:00 +0900
 categories: [Backend, JVM]
 tags: [jvm, jit, warmup, appcds, crac, kubernetes, spring-boot]
+permalink: /posts/jvm-cold-start-and-warmup/
 description: 하나의 현상처럼 보이지만 클래스 로딩, JIT 승급, 프레임워크 초기화는 서로 다른 비용이다. 각각의 원인과 처방을 정리했다.
 ---
 
