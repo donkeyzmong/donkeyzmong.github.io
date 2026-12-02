@@ -22,7 +22,11 @@ image:
 @media (min-width: 1650px) {
   #main-wrapper > .container { max-width: 1680px; }
 }
-.post .content img[src$=".svg"] { width: 100%; height: auto; max-width: 1100px; }
+.post .content img[src$=".svg"] {
+  width: 100%; height: auto; max-width: 1100px;
+  /* Chirpy 의 이미지 래퍼가 비율을 고정해 잘라내는 것을 막는다 */
+  object-fit: contain; max-height: none;
+}
 @media (max-width: 768px) {
   .post .content table th,
   .post .content table td { padding: 0.4rem 0.5rem; font-size: 0.86rem; word-break: keep-all; }
@@ -79,7 +83,7 @@ public class EnvoyConfigSyncJob {
 
 **이 메서드가 reconcile 이다.** Operator 가 하는 일이 이것과 다르지 않다.
 
-![Spring @Scheduled 동기화 배치와 Kubernetes Operator 를 네 단계로 나누어 나란히 비교한 그림. 네 단계는 원하는 상태를 담는 곳, 언제 도느냐, 변환 로직, 반영이다. 첫째와 둘째 단계는 노란색으로 표시되어 바뀌는 부분임을 나타낸다. 배치에서는 직접 만든 DB 테이블에 상태를 담고 CRUD API와 검증과 권한도 직접 구현하지만, Operator 에서는 CRD 로 K8s API 서버가 저장하며 검증과 kubectl 과 RBAC 과 이력이 공짜로 따라온다. 트리거는 배치가 fixedDelay 5000 폴링인 반면 Operator 는 watch 이벤트와 주기적 재확인이다. 셋째와 넷째 단계는 청록색으로 표시되어 그대로 재사용되는 부분임을 나타내며, 정책을 Envoy 리소스로 변환하는 로직과 스냅샷을 교체해 xDS gRPC 로 Envoy 에 보내는 반영 과정이 양쪽에서 완전히 동일하다.](/assets/img/posts/k8s-operator-xds/sync-batch-vs-operator.svg){: .normal }
+![Spring @Scheduled 동기화 배치와 Kubernetes Operator 를 네 단계로 나누어 나란히 비교한 그림. 네 단계는 원하는 상태를 담는 곳, 언제 도느냐, 변환 로직, 반영이다. 첫째와 둘째 단계는 노란색으로 표시되어 바뀌는 부분임을 나타낸다. 배치에서는 직접 만든 DB 테이블에 상태를 담고 CRUD API와 검증과 권한도 직접 구현하지만, Operator 에서는 CRD 로 K8s API 서버가 저장하며 검증과 kubectl 과 RBAC 과 이력이 공짜로 따라온다. 트리거는 배치가 fixedDelay 5000 폴링인 반면 Operator 는 watch 이벤트와 주기적 재확인이다. 셋째와 넷째 단계는 청록색으로 표시되어 그대로 재사용되는 부분임을 나타내며, 정책을 Envoy 리소스로 변환하는 로직과 스냅샷을 교체해 xDS gRPC 로 Envoy 에 보내는 반영 과정이 양쪽에서 완전히 동일하다.](/assets/img/posts/k8s-operator-xds/sync-batch-vs-operator.svg){: .normal width="860" height="430" }
 
 바뀌는 건 왼쪽 두 칸뿐이다. **정책 저장소가 DB 에서 K8s API 서버로, 트리거가 폴링에서 watch 로** 바뀐다. 변환 로직과 xDS push 는 그대로 쓴다.
 
@@ -93,7 +97,7 @@ public class EnvoyConfigSyncJob {
 
 > 장부(원하는 상태)와 현실(실제 상태)을 대조해서, 현실을 장부에 맞춘다. 한 번이 아니라 계속.
 
-![reconcile 의 동작을 나타낸 흐름도. 왼쪽 위에 장부 즉 원하는 상태가 있고 spec 으로 사용자가 replicas 3 과 timeoutSeconds 3 을 선언한다. 왼쪽 아래에 현실 즉 실제 상태가 있고 Pod 가 2개만 살아있으며 Envoy 설정은 구버전이다. 두 상태가 가운데 대조 단계로 모여 차이가 있는지 판단한다. 차이가 없으면 아무것도 하지 않고 끝나며 실제로 대부분의 호출이 여기서 끝난다. 차이가 있으면 오른쪽으로 가서 현실을 장부 쪽으로 밀어붙이는데, 부족하면 만들고 넘치면 지우고 설정이 낡았으면 새 스냅샷으로 교체한다. 그 뒤 점선 화살표로 다시 대조 단계로 돌아가 무한 반복한다. 하단에는 그래서 멱등성이 전제가 된다는 설명이 있으며, 같은 입력으로 몇 번 호출돼도 결과가 같아야 하고 이미 3개면 아무 일도 하지 않고 끝내는 것이 올바른 동작이라고 적혀 있다. 왼쪽 아래에는 루프를 깨우는 것으로 CR 변경 watch 이벤트, 관련 리소스 변경, 주기적 재확인이 나열되어 있다.](/assets/img/posts/k8s-operator-xds/reconcile-loop.svg){: .normal }
+![reconcile 의 동작을 나타낸 흐름도. 왼쪽 위에 장부 즉 원하는 상태가 있고 spec 으로 사용자가 replicas 3 과 timeoutSeconds 3 을 선언한다. 왼쪽 아래에 현실 즉 실제 상태가 있고 Pod 가 2개만 살아있으며 Envoy 설정은 구버전이다. 두 상태가 가운데 대조 단계로 모여 차이가 있는지 판단한다. 차이가 없으면 아무것도 하지 않고 끝나며 실제로 대부분의 호출이 여기서 끝난다. 차이가 있으면 오른쪽으로 가서 현실을 장부 쪽으로 밀어붙이는데, 부족하면 만들고 넘치면 지우고 설정이 낡았으면 새 스냅샷으로 교체한다. 그 뒤 점선 화살표로 다시 대조 단계로 돌아가 무한 반복한다. 하단에는 그래서 멱등성이 전제가 된다는 설명이 있으며, 같은 입력으로 몇 번 호출돼도 결과가 같아야 하고 이미 3개면 아무 일도 하지 않고 끝내는 것이 올바른 동작이라고 적혀 있다. 왼쪽 아래에는 루프를 깨우는 것으로 CR 변경 watch 이벤트, 관련 리소스 변경, 주기적 재확인이 나열되어 있다.](/assets/img/posts/k8s-operator-xds/reconcile-loop.svg){: .normal width="860" height="390" }
 
 코드로 쓰면 정말 단순하다. 이름만 어렵다.
 
@@ -122,7 +126,7 @@ void reconcile(원하는상태) {
 
 클래스와 객체, 테이블 스키마와 로우의 관계와 같다. CRD 는 Operator 를 설치할 때 한 번 등록되고, CR 은 사용자가 필요할 때마다 여러 개 만든다.
 
-![CRD 와 CR 과 Controller 의 관계도. 왼쪽 위 CRD 는 타입을 한 번만 등록하는 것으로 kind ApiRoute 와 timeoutSeconds 의 maximum 30 같은 스키마를 담으며 정책을 API 레벨에서 강제한다. 가운데 위에는 등록하면 공짜로 생기는 것으로 REST 엔드포인트와 etcd 영속화, 스키마 검증, kubectl 명령 지원, RBAC 권한 제어, watch 변경 이벤트 스트림이 나열된다. 오른쪽 위 붉은 상자는 CRD 가 해주지 않는 것으로 실제 동작을 꼽으며, replicas 3 을 선언해도 Pod 는 한 개도 생기지 않고 etcd 에 YAML 한 장이 저장됐을 뿐이라고 설명한다. 가운데 줄에는 같은 CRD 로 만든 CR 인스턴스 세 개가 나란히 있는데 asset-query, ledger-query, stat-query 이며 각각 다른 경로와 백엔드와 RateLimit 값을 가진다. 아래쪽 노란 상자는 Controller 로, CR 을 watch 해서 reconcile 루프를 돌며 실제로 Pod 를 만들거나 외부 시스템 설정을 바꾸고, CRD 와 Controller 를 합친 것이 Operator 라고 적혀 있다. 오른쪽 아래에는 비유로 CRD 는 메뉴판에 항목을 올리기, CR 은 손님의 주문서, Controller 는 주방장이라고 정리되어 있다.](/assets/img/posts/k8s-operator-xds/crd-cr-controller.svg){: .normal }
+![CRD 와 CR 과 Controller 의 관계도. 왼쪽 위 CRD 는 타입을 한 번만 등록하는 것으로 kind ApiRoute 와 timeoutSeconds 의 maximum 30 같은 스키마를 담으며 정책을 API 레벨에서 강제한다. 가운데 위에는 등록하면 공짜로 생기는 것으로 REST 엔드포인트와 etcd 영속화, 스키마 검증, kubectl 명령 지원, RBAC 권한 제어, watch 변경 이벤트 스트림이 나열된다. 오른쪽 위 붉은 상자는 CRD 가 해주지 않는 것으로 실제 동작을 꼽으며, replicas 3 을 선언해도 Pod 는 한 개도 생기지 않고 etcd 에 YAML 한 장이 저장됐을 뿐이라고 설명한다. 가운데 줄에는 같은 CRD 로 만든 CR 인스턴스 세 개가 나란히 있는데 asset-query, ledger-query, stat-query 이며 각각 다른 경로와 백엔드와 RateLimit 값을 가진다. 아래쪽 노란 상자는 Controller 로, CR 을 watch 해서 reconcile 루프를 돌며 실제로 Pod 를 만들거나 외부 시스템 설정을 바꾸고, CRD 와 Controller 를 합친 것이 Operator 라고 적혀 있다. 오른쪽 아래에는 비유로 CRD 는 메뉴판에 항목을 올리기, CR 은 손님의 주문서, Controller 는 주방장이라고 정리되어 있다.](/assets/img/posts/k8s-operator-xds/crd-cr-controller.svg){: .normal width="860" height="430" }
 
 여기서 가장 많이 헷갈리는 지점이 오른쪽 위 붉은 상자다. **CRD 만 등록해도 아무 일도 일어나지 않는다.** `replicas: 3` 을 선언했다고 Pod 가 생기지 않는다. etcd 에 YAML 한 장이 저장됐을 뿐이다.
 
@@ -320,7 +324,7 @@ public Operator operator(ApiRouteReconciler reconciler) {
 
 이 Spring Boot 앱을 컨테이너로 만들어 K8s 에 Deployment 로 띄우면, 그게 Operator 다.
 
-![ApiRoute CR 하나가 Envoy 설정이 되기까지의 전체 경로를 보여주는 구조도. 왼쪽 위에서 사용자가 kind ApiRoute 와 path 와 backend 만 선언하며 Envoy 를 몰라도 된다. 이것이 K8s API Server 로 apply 되어 스키마 검증을 거쳐 etcd 에 저장되고 RBAC 과 변경 이력이 붙으며, 정책 저장소 역할을 API 서버가 대신한다. 오른쪽의 Controller 는 xDS 컨트롤 플레인 역할을 하며 watch 로 변경을 받아 다섯 단계를 수행한다. ApiRoute 를 하나가 아니라 전체 목록으로 읽고, Envoy 리소스인 Route 와 Cluster 와 Listener 로 변환하고, 버전을 내용의 SHA 해시로 만들고, 스냅샷을 통째로 교체하며 부분 수정하지 않고, status 에 accepted 와 pushedAt 을 기록한다. 전체 재구성이므로 자동으로 멱등이며 삭제 처리도 공짜로 된다. 왼쪽 가운데에는 corev1.Endpoints 가 있는데 백엔드 Pod 가 뜨고 죽는 것은 CR 과 무관하게 일어나므로 이것도 watch 대상이며 EDS 를 갱신한다. Controller 는 xDS gRPC 스트림으로 아래쪽 Envoy 데이터 플레인에 전달하고, Envoy 는 LDS 리스너와 RDS 라우트와 CDS 클러스터와 EDS 엔드포인트를 받아 자기 설정을 교체하며 설정 파일 재배포도 프로세스 재시작도 없다. 왼쪽 아래에서 클라이언트 트래픽이 들어와 RateLimit 과 timeout 이 적용된 뒤 백엔드로 프록시된다. 맨 아래에는 직접 만든 컨트롤 플레인과 달라지는 지점은 저장소와 트리거 두 칸뿐이며 변환과 push 는 그대로 쓴다는 결론이 있다.](/assets/img/posts/k8s-operator-xds/apiroute-xds.svg){: .normal }
+![ApiRoute CR 하나가 Envoy 설정이 되기까지의 전체 경로를 보여주는 구조도. 왼쪽 위에서 사용자가 kind ApiRoute 와 path 와 backend 만 선언하며 Envoy 를 몰라도 된다. 이것이 K8s API Server 로 apply 되어 스키마 검증을 거쳐 etcd 에 저장되고 RBAC 과 변경 이력이 붙으며, 정책 저장소 역할을 API 서버가 대신한다. 오른쪽의 Controller 는 xDS 컨트롤 플레인 역할을 하며 watch 로 변경을 받아 다섯 단계를 수행한다. ApiRoute 를 하나가 아니라 전체 목록으로 읽고, Envoy 리소스인 Route 와 Cluster 와 Listener 로 변환하고, 버전을 내용의 SHA 해시로 만들고, 스냅샷을 통째로 교체하며 부분 수정하지 않고, status 에 accepted 와 pushedAt 을 기록한다. 전체 재구성이므로 자동으로 멱등이며 삭제 처리도 공짜로 된다. 왼쪽 가운데에는 corev1.Endpoints 가 있는데 백엔드 Pod 가 뜨고 죽는 것은 CR 과 무관하게 일어나므로 이것도 watch 대상이며 EDS 를 갱신한다. Controller 는 xDS gRPC 스트림으로 아래쪽 Envoy 데이터 플레인에 전달하고, Envoy 는 LDS 리스너와 RDS 라우트와 CDS 클러스터와 EDS 엔드포인트를 받아 자기 설정을 교체하며 설정 파일 재배포도 프로세스 재시작도 없다. 왼쪽 아래에서 클라이언트 트래픽이 들어와 RateLimit 과 timeout 이 적용된 뒤 백엔드로 프록시된다. 맨 아래에는 직접 만든 컨트롤 플레인과 달라지는 지점은 저장소와 트리거 두 칸뿐이며 변환과 push 는 그대로 쓴다는 결론이 있다.](/assets/img/posts/k8s-operator-xds/apiroute-xds.svg){: .normal width="860" height="440" }
 
 ### 4.4 이 예제에서 배울 설계 포인트
 
@@ -338,7 +342,7 @@ public Operator operator(ApiRouteReconciler reconciler) {
 
 같은 구조의 가장 유명한 구현체가 Istio 다. 사용자는 `VirtualService` 같은 CRD 를 선언하고, 컨트롤 플레인인 istiod 가 그걸 Envoy 설정으로 번역해 사이드카에 내려보낸다. 앞의 ApiRoute 예제와 골격이 같다.
 
-![istiod 의 내부 구성과 설정 전달 경로를 보여주는 구조도. 왼쪽 입력에는 사용자가 선언하는 Istio CRD 로 VirtualService, DestinationRule, Gateway, ServiceEntry, AuthorizationPolicy 가 있고, 그 아래 K8s 기본 리소스로 Service 와 Endpoints 가 있으며 Pod 가 뜨고 죽는 것도 입력이 된다. 이들을 watch 하는 가운데 istiod 는 예전의 Pilot 과 Citadel 과 Galley 가 한 바이너리로 합쳐진 것으로, 내부에 세 단계가 있다. 첫째 Config Controller 가 watch 이벤트를 받아 내부 모델로 변환하고, 둘째 기본 100밀리초의 debounce 로 롤아웃 중 이벤트 폭주를 한 번의 push 로 묶으며, 셋째 PushContext 를 구성하고 xDS 를 생성하는데 match 규칙 평가와 트래픽 정책 적용과 권한 규칙 반영을 거쳐 프록시별로 필요한 리소스만 만들어내는 가장 CPU 를 많이 쓰는 단계이고 이것이 앞 예제의 toSnapshot 메서드에 해당한다. 오른쪽에는 무엇이 무엇으로 바뀌는지 표가 있는데 Gateway 는 LDS 리스너로, VirtualService 는 RDS 라우트로, DestinationRule 은 CDS 클러스터로, Endpoints 는 EDS 엔드포인트로, 인증서 회전은 SDS 시크릿으로 변환되며 사용자는 Istio 용어로 쓰고 Envoy 용어는 istiod 가 만든다. istiod 는 ADS gRPC 스트림으로 아래쪽 Envoy 사이드카에 전달하며 프록시마다 스트림을 하나씩 유지하고, kubectl apply 부터 Envoy 반영까지 보통 1초에서 5초가 걸린다. 왼쪽 아래 붉은 상자는 용어 주의로, istiod 는 보통 Operator 라 부르지 않고 컨트롤 플레인이라 부르지만 CRD 를 watch 해 현실을 수렴시키는 동작은 정확히 같은 패턴이며, IstioOperator CRD 는 별개로 Istio 자체의 설치와 수명주기용이고 지금은 helm 이나 istioctl 로 대체됐다고 적혀 있다.](/assets/img/posts/k8s-operator-xds/istiod.svg){: .normal }
+![istiod 의 내부 구성과 설정 전달 경로를 보여주는 구조도. 왼쪽 입력에는 사용자가 선언하는 Istio CRD 로 VirtualService, DestinationRule, Gateway, ServiceEntry, AuthorizationPolicy 가 있고, 그 아래 K8s 기본 리소스로 Service 와 Endpoints 가 있으며 Pod 가 뜨고 죽는 것도 입력이 된다. 이들을 watch 하는 가운데 istiod 는 예전의 Pilot 과 Citadel 과 Galley 가 한 바이너리로 합쳐진 것으로, 내부에 세 단계가 있다. 첫째 Config Controller 가 watch 이벤트를 받아 내부 모델로 변환하고, 둘째 기본 100밀리초의 debounce 로 롤아웃 중 이벤트 폭주를 한 번의 push 로 묶으며, 셋째 PushContext 를 구성하고 xDS 를 생성하는데 match 규칙 평가와 트래픽 정책 적용과 권한 규칙 반영을 거쳐 프록시별로 필요한 리소스만 만들어내는 가장 CPU 를 많이 쓰는 단계이고 이것이 앞 예제의 toSnapshot 메서드에 해당한다. 오른쪽에는 무엇이 무엇으로 바뀌는지 표가 있는데 Gateway 는 LDS 리스너로, VirtualService 는 RDS 라우트로, DestinationRule 은 CDS 클러스터로, Endpoints 는 EDS 엔드포인트로, 인증서 회전은 SDS 시크릿으로 변환되며 사용자는 Istio 용어로 쓰고 Envoy 용어는 istiod 가 만든다. istiod 는 ADS gRPC 스트림으로 아래쪽 Envoy 사이드카에 전달하며 프록시마다 스트림을 하나씩 유지하고, kubectl apply 부터 Envoy 반영까지 보통 1초에서 5초가 걸린다. 왼쪽 아래 붉은 상자는 용어 주의로, istiod 는 보통 Operator 라 부르지 않고 컨트롤 플레인이라 부르지만 CRD 를 watch 해 현실을 수렴시키는 동작은 정확히 같은 패턴이며, IstioOperator CRD 는 별개로 Istio 자체의 설치와 수명주기용이고 지금은 helm 이나 istioctl 로 대체됐다고 적혀 있다.](/assets/img/posts/k8s-operator-xds/istiod.svg){: .normal width="860" height="460" }
 
 흐름을 글로 쓰면 이렇다. `kubectl apply` 로 VirtualService 를 저장하면 API 서버가 etcd 에 쓰고, istiod 의 Config Controller 가 watch 이벤트를 받아 내부 모델로 변환한 뒤 xDS 서버에 알린다. xDS 서버는 곧바로 보내지 않고 잠깐 기다렸다가(debounce) 변경들을 묶어서 처리한다. 그 다음 영향받는 프록시를 추려 각각에 필요한 설정을 만들어 gRPC 스트림으로 내려보낸다. 적용까지 보통 몇 초다.
 
@@ -356,7 +360,7 @@ Kafka 를 K8s 위에서 운영하는 Operator 다. istiod 와 같은 패턴이�
 
 사용자는 `Kafka` 리소스 하나와 `KafkaNodePool` 리소스를 선언하면 된다. 브로커용과 KRaft 컨트롤러용으로 노드 풀을 나누는 구성이 기본이다. 노드 풀은 `strimzi.io/cluster` 레이블로 어느 Kafka 클러스터에 속하는지 가리키고, 설정을 지정하지 않으면 Kafka 리소스에서 상속받되 양쪽에 다 있으면 노드 풀 쪽이 우선한다. **상속과 오버라이드 규칙까지 API 설계에 들어가 있다.**
 
-![Strimzi 의 구성과 동작을 보여주는 구조도. 왼쪽에 사용자가 쓰는 CR 세 가지가 있다. 첫째 Kafka 와 KafkaNodePool 은 version 과 listeners 와 storage 와 replicas 와 roles 를 담으며 클러스터 공통 설정은 Kafka 에 노드별 설정은 NodePool 이 우선한다. 둘째 KafkaTopic 은 partitions 와 replicas 를 담으며 토픽을 Git 으로 관리하게 된다. 셋째 KafkaUser 는 authentication 과 ACL 을 담으며 CR 하나로 사용자와 권한과 인증정보가 함께 처리된다. 가운데에는 두 Operator 가 있다. Cluster Operator 는 클러스터 생성과 확장과 업그레이드, 인증서 발급과 자동 갱신을 맡으며 reconcile 로 계속 상태를 맞춘다. Entity Operator 는 Topic Operator 와 User Operator 로 구성되어 Kafka Admin API 를 호출하므로 kafka-topics 스크립트에 접속할 일이 없어진다. 오른쪽 위에는 Operator 가 만들어내는 K8s 리소스로 StrimziPodSet 이 Pod 를 만들고 이는 StatefulSet 대신 자체 리소스를 만들어 쓴 것이며, PVC 는 storage 선언을 해석해 Pod 마다 생성되고, Service 는 bootstrap 과 Headless 인 brokers 가 있고, Secret 은 cluster-ca 와 clients-ca 와 브로커 인증서이며, ConfigMap 은 server.properties 와 메트릭 설정이다. node.id 와 쿼럼 투표자 목록도 자동 계산되며 사용자는 이 중 어느 것도 직접 쓰지 않았고 StrimziPodSet 은 내부용이라 손대면 안 된다. 오른쪽 아래에는 실제 Kafka 클러스터 내부 상태로 토픽과 파티션과 ACL 과 사용자가 있으며 K8s 가 모르는 영역이라 Admin API 로 직접 맞춘다. 하단 왼쪽에는 코드로 옮겨진 운영 지식이 정리되어 있는데, 업그레이드는 컨트롤러에서 브로커 순으로 한 번에 한 대씩 하며 ISR 회복을 기다리고 프로토콜 버전을 단계적으로 전환하고, 인증서는 만기 전에 갱신하고 해당 Pod 만 순차 재시작하며 아무도 요청하지 않았는데 하는 이유는 루프가 계속 돌기 때문이고, 컨트롤러 역할 노드 풀은 쿼럼 제약으로 스케일링이 불가능하며 잘못된 선언을 API 레벨에서 막는 것도 역할이다. 하단 오른쪽 붉은 상자에는 자동화하지 않은 것도 설계 판단이라는 내용이 있는데, 브로커를 3에서 5로 늘리면 Pod 와 PVC 와 인증서는 늘어나지만 기존 파티션은 그대로 남아 데이터가 따라가지 않으므로 재분배는 KafkaRebalance CR 로 따로 선언하게 해두었으며, 증설과 재분배를 별개 관심사로 분리한 것은 무엇을 자동화하고 무엇은 사용자가 의도적으로 결정하게 둘지의 선택이라고 적혀 있다.](/assets/img/posts/k8s-operator-xds/strimzi.svg){: .normal }
+![Strimzi 의 구성과 동작을 보여주는 구조도. 왼쪽에 사용자가 쓰는 CR 세 가지가 있다. 첫째 Kafka 와 KafkaNodePool 은 version 과 listeners 와 storage 와 replicas 와 roles 를 담으며 클러스터 공통 설정은 Kafka 에 노드별 설정은 NodePool 이 우선한다. 둘째 KafkaTopic 은 partitions 와 replicas 를 담으며 토픽을 Git 으로 관리하게 된다. 셋째 KafkaUser 는 authentication 과 ACL 을 담으며 CR 하나로 사용자와 권한과 인증정보가 함께 처리된다. 가운데에는 두 Operator 가 있다. Cluster Operator 는 클러스터 생성과 확장과 업그레이드, 인증서 발급과 자동 갱신을 맡으며 reconcile 로 계속 상태를 맞춘다. Entity Operator 는 Topic Operator 와 User Operator 로 구성되어 Kafka Admin API 를 호출하므로 kafka-topics 스크립트에 접속할 일이 없어진다. 오른쪽 위에는 Operator 가 만들어내는 K8s 리소스로 StrimziPodSet 이 Pod 를 만들고 이는 StatefulSet 대신 자체 리소스를 만들어 쓴 것이며, PVC 는 storage 선언을 해석해 Pod 마다 생성되고, Service 는 bootstrap 과 Headless 인 brokers 가 있고, Secret 은 cluster-ca 와 clients-ca 와 브로커 인증서이며, ConfigMap 은 server.properties 와 메트릭 설정이다. node.id 와 쿼럼 투표자 목록도 자동 계산되며 사용자는 이 중 어느 것도 직접 쓰지 않았고 StrimziPodSet 은 내부용이라 손대면 안 된다. 오른쪽 아래에는 실제 Kafka 클러스터 내부 상태로 토픽과 파티션과 ACL 과 사용자가 있으며 K8s 가 모르는 영역이라 Admin API 로 직접 맞춘다. 하단 왼쪽에는 코드로 옮겨진 운영 지식이 정리되어 있는데, 업그레이드는 컨트롤러에서 브로커 순으로 한 번에 한 대씩 하며 ISR 회복을 기다리고 프로토콜 버전을 단계적으로 전환하고, 인증서는 만기 전에 갱신하고 해당 Pod 만 순차 재시작하며 아무도 요청하지 않았는데 하는 이유는 루프가 계속 돌기 때문이고, 컨트롤러 역할 노드 풀은 쿼럼 제약으로 스케일링이 불가능하며 잘못된 선언을 API 레벨에서 막는 것도 역할이다. 하단 오른쪽 붉은 상자에는 자동화하지 않은 것도 설계 판단이라는 내용이 있는데, 브로커를 3에서 5로 늘리면 Pod 와 PVC 와 인증서는 늘어나지만 기존 파티션은 그대로 남아 데이터가 따라가지 않으므로 재분배는 KafkaRebalance CR 로 따로 선언하게 해두었으며, 증설과 재분배를 별개 관심사로 분리한 것은 무엇을 자동화하고 무엇은 사용자가 의도적으로 결정하게 둘지의 선택이라고 적혀 있다.](/assets/img/posts/k8s-operator-xds/strimzi.svg){: .normal width="860" height="470" }
 
 여기서 눈여겨볼 게 세 가지다.
 

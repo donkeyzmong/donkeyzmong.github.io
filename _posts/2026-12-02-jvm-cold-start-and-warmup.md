@@ -24,7 +24,11 @@ image:
   #main-wrapper > .container { max-width: 1680px; }
 }
 /* 다이어그램은 컨테이너 폭을 쓰되 과하게 커지지 않도록 */
-.post .content img[src$=".svg"] { width: 100%; height: auto; max-width: 1100px; }
+.post .content img[src$=".svg"] {
+  width: 100%; height: auto; max-width: 1100px;
+  /* Chirpy 의 이미지 래퍼가 비율을 고정해 잘라내는 것을 막는다 */
+  object-fit: contain; max-height: none;
+}
 /* 모바일: 표와 코드가 넘칠 때 가로 스크롤, 글자 크기 보정 */
 @media (max-width: 768px) {
   .post .content table th,
@@ -62,13 +66,13 @@ image:
 
 *— Kubernetes Documentation, Configure Liveness, Readiness and Startup Probes*
 
-![Ready 시점과 실제 준비 완료 시점 사이의 간격을 보여주는 타임라인. JVM 기동과 클래스 로딩 구간이 끝나면 포트가 열리면서 Ready 가 true 가 되고 트래픽이 들어오기 시작하지만, 그 뒤로 인터프리터에서 C1 과 C2 로 승급하는 구간이 길게 이어진다. 피크 성능에 도달하기 전까지의 이 구간에서 느린 요청이 발생하며, readiness probe 는 두 시점을 구분하지 못한다.](/assets/img/posts/jvm-cold-start/ready-gap.svg){: .normal }
+![Ready 시점과 실제 준비 완료 시점 사이의 간격을 보여주는 타임라인. JVM 기동과 클래스 로딩 구간이 끝나면 포트가 열리면서 Ready 가 true 가 되고 트래픽이 들어오기 시작하지만, 그 뒤로 인터프리터에서 C1 과 C2 로 승급하는 구간이 길게 이어진다. 피크 성능에 도달하기 전까지의 이 구간에서 느린 요청이 발생하며, readiness probe 는 두 시점을 구분하지 못한다.](/assets/img/posts/jvm-cold-start/ready-gap.svg){: .normal width="860" height="300" }
 
 트래픽을 받을 수 있는 상태와 제대로 처리할 수 있는 상태는 다르다. 그 간격에서 비용이 청구된다.
 
 ## 세 가지 비용 분해
 
-![배포 직후 첫 요청이 느린 현상이 세 가지 비용으로 갈라지는 구조도. 첫째 클래스 로딩은 읽기 파싱 검증 초기화 과정으로 startup 성격이며 부하를 줘도 줄지 않고 AppCDS 와 Leyden AOT 로 해결한다. 둘째 JIT 승급은 인터프리터에서 C1 과 C2 로 올라가는 과정으로 warmup 성격이며 호출 횟수로 해결하고 postStart 와 Hurl 로 부하를 주입한다. 셋째 프레임워크 초기화는 Jackson 프록시 Validation 쿼리 플랜으로 warmup 성격이며 실제 DTO 경로를 통과시켜 해결한다. 하단에는 CPU limit 이 낮으면 둘째와 셋째의 모든 조치가 CFS 스로틀링에 무력화된다는 환경 조건이 있다.](/assets/img/posts/jvm-cold-start/three-costs.svg){: .normal }
+![배포 직후 첫 요청이 느린 현상이 세 가지 비용으로 갈라지는 구조도. 첫째 클래스 로딩은 읽기 파싱 검증 초기화 과정으로 startup 성격이며 부하를 줘도 줄지 않고 AppCDS 와 Leyden AOT 로 해결한다. 둘째 JIT 승급은 인터프리터에서 C1 과 C2 로 올라가는 과정으로 warmup 성격이며 호출 횟수로 해결하고 postStart 와 Hurl 로 부하를 주입한다. 셋째 프레임워크 초기화는 Jackson 프록시 Validation 쿼리 플랜으로 warmup 성격이며 실제 DTO 경로를 통과시켜 해결한다. 하단에는 CPU limit 이 낮으면 둘째와 셋째의 모든 조치가 CFS 스로틀링에 무력화된다는 환경 조건이 있다.](/assets/img/posts/jvm-cold-start/three-costs.svg){: .normal width="860" height="420" }
 
 | 비용 | 성격 | 부하로 해결되나 |
 | --- | --- | --- |
@@ -118,7 +122,7 @@ JIT 컴파일된 코드가 없는 상태에서는 인터프리터가 바이트�
 
 ### 1) 승급 경로
 
-![Tier 0 에서 Tier 4 까지의 승급 경로 흐름도. Tier 0 인터프리터에서 시작해 호출과 백엣지 카운터 임계치를 넘으면 Tier 3 인 C1 완전 프로파일링으로 가고, 더 높은 임계치와 컴파일 큐 여유가 있으면 Tier 4 인 C2 최적화에 도달한다. 점선 경로로 단순 메서드는 Tier 1 에서 끝나고, C2 큐가 밀리면 Tier 2 를 거쳐 Tier 4 로 간다. Tier 4 에서 Tier 3 으로 돌아가는 붉은 화살표는 역최적화를 나타낸다.](/assets/img/posts/jvm-cold-start/tier-flow.svg){: .normal }
+![Tier 0 에서 Tier 4 까지의 승급 경로 흐름도. Tier 0 인터프리터에서 시작해 호출과 백엣지 카운터 임계치를 넘으면 Tier 3 인 C1 완전 프로파일링으로 가고, 더 높은 임계치와 컴파일 큐 여유가 있으면 Tier 4 인 C2 최적화에 도달한다. 점선 경로로 단순 메서드는 Tier 1 에서 끝나고, C2 큐가 밀리면 Tier 2 를 거쳐 Tier 4 로 간다. Tier 4 에서 Tier 3 으로 돌아가는 붉은 화살표는 역최적화를 나타낸다.](/assets/img/posts/jvm-cold-start/tier-flow.svg){: .normal width="860" height="340" }
 
 1. **Tier 0 → 3** — 호출 횟수와 루프 백엣지 카운터의 합이 임계치를 넘으면 C1 으로 컴파일하되 프로파일 수집은 계속한다. 체감 개선의 대부분이 이 지점에서 나온다.
 2. **Tier 3 → 4** — 더 높은 임계치를 넘고 컴파일 큐에 여유가 있으면 C2 로 재컴파일한다. 인라이닝과 탈출 분석이 전부 적용되는 단계다.
@@ -402,7 +406,7 @@ volumes:
       defaultMode: 0755
 ```
 
-![postStart 훅이 readiness 게이트로 동작하는 순서를 보여주는 시퀀스 다이어그램. kubelet 이 컨테이너를 생성하면 ENTRYPOINT 와 postStart 훅이 동시에 트리거되므로 앱이 아직 떠 있지 않을 수 있다. 훅은 health liveness 를 0.5초 간격으로 폴링해 포트가 열릴 때까지 기다린 뒤, Hurl 로 3000회 동시 20의 부하를 주어 JIT 승급과 Jackson 프록시 쿼리 경로를 데운다. 이 동안 Ready 는 false 로 유지된다. 훅이 exit 0 으로 종료하면 컨테이너가 Running 을 완료하고 Ready 가 true 가 되어 Service 에 엔드포인트가 등록되며 실 트래픽이 들어온다.](/assets/img/posts/jvm-cold-start/warmup-sequence.svg){: .normal }
+![postStart 훅이 readiness 게이트로 동작하는 순서를 보여주는 시퀀스 다이어그램. kubelet 이 컨테이너를 생성하면 ENTRYPOINT 와 postStart 훅이 동시에 트리거되므로 앱이 아직 떠 있지 않을 수 있다. 훅은 health liveness 를 0.5초 간격으로 폴링해 포트가 열릴 때까지 기다린 뒤, Hurl 로 3000회 동시 20의 부하를 주어 JIT 승급과 Jackson 프록시 쿼리 경로를 데운다. 이 동안 Ready 는 false 로 유지된다. 훅이 exit 0 으로 종료하면 컨테이너가 Running 을 완료하고 Ready 가 true 가 되어 Service 에 엔드포인트가 등록되며 실 트래픽이 들어온다.](/assets/img/posts/jvm-cold-start/warmup-sequence.svg){: .normal width="860" height="420" }
 
 1. **컨테이너 생성** — kubelet 이 ENTRYPOINT 와 postStart 훅을 동시에 트리거한다.
 2. **포트 대기** — 훅이 liveness 엔드포인트를 폴링한다. 이 단계가 없으면 아직 뜨지 않은 앱을 때리고 실패한다.

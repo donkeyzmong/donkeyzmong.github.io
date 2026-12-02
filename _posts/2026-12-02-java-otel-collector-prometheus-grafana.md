@@ -22,7 +22,11 @@ image:
 @media (min-width: 1650px) {
   #main-wrapper > .container { max-width: 1680px; }
 }
-.post .content img[src$=".svg"] { width: 100%; height: auto; max-width: 1100px; }
+.post .content img[src$=".svg"] {
+  width: 100%; height: auto; max-width: 1100px;
+  /* Chirpy 의 이미지 래퍼가 비율을 고정해 잘라내는 것을 막는다 */
+  object-fit: contain; max-height: none;
+}
 @media (max-width: 768px) {
   .post .content table th,
   .post .content table td { padding: 0.4rem 0.5rem; font-size: 0.86rem; word-break: keep-all; }
@@ -55,7 +59,7 @@ OpenTelemetry Java Agent 는 **코드를 한 줄도 고치지 않고** 이 일�
 
 ## 전체 구조
 
-![Java Agent 에서 Grafana 까지의 메트릭 수집 경로를 보여주는 구조도. 왼쪽부터 OTel Java Agent 가 붙은 Java 애플리케이션이 바이트코드를 계측해 JVM HTTP JDBC 지표를 만들고, OTLP gRPC 4317 포트로 푸시한다. OTel Collector 는 receivers 와 processors 와 exporters 로 구성되어 수집 가공 중계를 분리하며 앱 재배포 없이 라우팅을 바꿀 수 있다. Prometheus 가 Collector 의 8889 포트 metrics 엔드포인트를 스크랩해 TSDB 에 저장하고 PromQL 로 질의하며, Grafana 가 PromQL 로 대시보드와 알림을 만든다. Collector 를 기준으로 왼쪽은 앱이 보내는 push 구간, 오른쪽은 Prometheus 가 가져가는 pull 구간이다.](/assets/img/posts/otel-metrics/pipeline.svg){: .normal }
+![Java Agent 에서 Grafana 까지의 메트릭 수집 경로를 보여주는 구조도. 왼쪽부터 OTel Java Agent 가 붙은 Java 애플리케이션이 바이트코드를 계측해 JVM HTTP JDBC 지표를 만들고, OTLP gRPC 4317 포트로 푸시한다. OTel Collector 는 receivers 와 processors 와 exporters 로 구성되어 수집 가공 중계를 분리하며 앱 재배포 없이 라우팅을 바꿀 수 있다. Prometheus 가 Collector 의 8889 포트 metrics 엔드포인트를 스크랩해 TSDB 에 저장하고 PromQL 로 질의하며, Grafana 가 PromQL 로 대시보드와 알림을 만든다. Collector 를 기준으로 왼쪽은 앱이 보내는 push 구간, 오른쪽은 Prometheus 가 가져가는 pull 구간이다.](/assets/img/posts/otel-metrics/pipeline.svg){: .normal width="880" height="330" }
 
 1. **Java Agent** — JVM 기동 시 붙어 바이트코드를 계측한다. 애플리케이션 코드 변경이 없다.
 2. **OTLP push** — Agent 가 주기적으로(기본 60초) Collector 에 메트릭을 밀어 넣는다. gRPC 4317 또는 HTTP 4318.
@@ -82,7 +86,7 @@ Agent 가 Prometheus 로 직접 보낼 수도 있다. 그런데도 Collector 를
 
 ## Prometheus 로 보내는 세 가지 경로
 
-![Prometheus 까지 메트릭을 보내는 세 가지 경로를 비교한 그림. A 안은 Collector 의 prometheus exporter 를 Prometheus 가 스크랩하는 방식으로 pull 모델이 유지되어 up 메트릭과 staleness 가 정상 동작하며 권장된다. B 안은 Collector 의 otlphttp exporter 가 Prometheus 의 OTLP receiver 로 푸시하는 방식으로 OTLP 를 끝까지 유지하지만 up 메트릭이 없고 staleness 처리가 안 된다. C 안은 Collector 없이 Agent 의 prometheus exporter 를 9464 포트에서 직접 스크랩하는 방식으로 가장 단순하지만 파드마다 스크랩 대상이 늘고 가공 지점이 없으며 트레이스와 로그로 확장할 때 결국 Collector 가 필요해진다.](/assets/img/posts/otel-metrics/routing-options.svg){: .normal }
+![Prometheus 까지 메트릭을 보내는 세 가지 경로를 비교한 그림. A 안은 Collector 의 prometheus exporter 를 Prometheus 가 스크랩하는 방식으로 pull 모델이 유지되어 up 메트릭과 staleness 가 정상 동작하며 권장된다. B 안은 Collector 의 otlphttp exporter 가 Prometheus 의 OTLP receiver 로 푸시하는 방식으로 OTLP 를 끝까지 유지하지만 up 메트릭이 없고 staleness 처리가 안 된다. C 안은 Collector 없이 Agent 의 prometheus exporter 를 9464 포트에서 직접 스크랩하는 방식으로 가장 단순하지만 파드마다 스크랩 대상이 늘고 가공 지점이 없으며 트레이스와 로그로 확장할 때 결국 Collector 가 필요해진다.](/assets/img/posts/otel-metrics/routing-options.svg){: .normal width="880" height="440" }
 
 | | A. prometheus exporter + scrape | B. otlphttp + OTLP receiver | C. Agent 직접 scrape |
 | --- | --- | --- | --- |
@@ -488,7 +492,7 @@ curl -s 'localhost:9090/api/v1/query?query=jvm_memory_used_bytes' | python3 -m j
 
 ## 메트릭 이름 변환 함정
 
-![OTel 규약과 Prometheus 규약의 변환을 보여주는 그림. 왼쪽 OTel 측에서는 Agent 가 jvm.memory.used 라는 점으로 구분된 이름과 By 라는 단위 메타데이터, jvm.memory.type 과 service.name 속성을 보낸다. 오른쪽 Prometheus 측에서는 prometheus exporter 또는 OTLP receiver 의 변환을 거쳐 jvm_memory_used_bytes 라는 밑줄로 구분되고 단위가 이름에 붙은 형태가 되며, 레이블은 jvm_memory_type 과 job 이 되고 service.name 은 target_info 로 분리된다. 대시보드를 만들 때는 변환된 이름으로 질의해야 하며 원래 이름으로는 조회되지 않는다.](/assets/img/posts/otel-metrics/metric-naming.svg){: .normal }
+![OTel 규약과 Prometheus 규약의 변환을 보여주는 그림. 왼쪽 OTel 측에서는 Agent 가 jvm.memory.used 라는 점으로 구분된 이름과 By 라는 단위 메타데이터, jvm.memory.type 과 service.name 속성을 보낸다. 오른쪽 Prometheus 측에서는 prometheus exporter 또는 OTLP receiver 의 변환을 거쳐 jvm_memory_used_bytes 라는 밑줄로 구분되고 단위가 이름에 붙은 형태가 되며, 레이블은 jvm_memory_type 과 job 이 되고 service.name 은 target_info 로 분리된다. 대시보드를 만들 때는 변환된 이름으로 질의해야 하며 원래 이름으로는 조회되지 않는다.](/assets/img/posts/otel-metrics/metric-naming.svg){: .normal width="880" height="300" }
 
 두 표준의 명명 규칙이 다르기 때문에 어딘가에서 반드시 변환이 일어난다. 변환 규칙은 이렇다.
 
