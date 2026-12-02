@@ -123,7 +123,177 @@ void reconcile(원하는상태) {
 
 Operator 가 K8s 밖의 도구가 아니라는 점도 짚어 둘 만하다. 쿠버네티스 자체가 컨트롤러 덩어리다. Deployment 를 만들면 Deployment Controller 가 ReplicaSet 을, ReplicaSet Controller 가 Pod 를, 스케줄러가 노드 배정을 맡는다. 컨트롤러들은 서로를 호출하지 않고 각자 API 서버만 본다. **Operator 는 이 구조에 내 컨트롤러를 하나 더 끼우는 것**이고, 그래서 컨트롤 플레인의 연장이라고 부른다.
 
-## 4. Envoy 라우팅을 CRD 로 다뤄 본다
+## 4. Controller 는 무엇을 보고 있는가
+
+여기서 거의 모두가 같은 질문을 한다. **"그러면 Controller 가 etcd 를 계속 polling 하고 있는 건가?"**
+
+둘 다 아니다. **polling 이 아니고, etcd 도 아니다.**
+
+![Controller 와 kube-apiserver 와 etcd 의 관계도. 왼쪽 Operator Controller 는 Informer 와 reconcile 로 구성되며 etcd 주소나 인증서를 알 필요가 없다. 가운데 kube-apiserver 는 인증과 인가와 admission, 스키마 검증과 watch cache 를 담당하며 모든 요청이 지나는 단일 관문이다. Controller 는 apiserver 에 list 와 watch 요청을 보내고 apiserver 는 이벤트 스트림을 돌려주는데 이는 polling 이 아니라 push 다. 오른쪽 etcd 는 유일한 영속 저장소이며 apiserver 만 접근하고 컨트롤러는 직접 보지 못한다. 아래쪽에는 kubectl 이 같은 REST API 를 쓰는 또 하나의 클라이언트로, kubelet 과 scheduler 도 apiserver 만 본다는 점과, RBAC 가 없으면 403 이며 list 와 watch 권한이 필수라는 점이 표시되어 있다. 하단에는 컨트롤러끼리도 서로를 호출하지 않고 각자 apiserver 만 보기 때문에 느슨하게 결합된다고 적혀 있다.](/assets/img/posts/k8s-operator-xds/controller-apiserver-etcd.svg){: .normal width="860" height="420" }
+
+**etcd 와 말하는 것은 apiserver 하나뿐이다.** 보안과 일관성 설계상 엄격한 규칙이고, 그래서 Operator 는 etcd 엔드포인트나 인증서를 알 필요가 전혀 없다. 앞 절 마지막에서 "컨트롤러들은 각자 API 서버만 본다"고 한 것이 이 구조다.
+
+그리고 `kubectl` 도 특별한 존재가 아니다. **Controller 와 똑같은 REST API 를 쓰는 또 하나의 클라이언트**다. 지워도 클러스터는 정상 동작한다.
+
+### 4.1 Informer — list 한 번, 그 뒤로는 watch
+
+`controller-runtime` 이든 Java Operator SDK 든 내부에 Informer 가 붙는다. 동작은 네 단계다.
+
+**1) LIST — 최초 1회**
+
+```text
+GET /apis/example.com/v1/namespaces/default/apiroutes?resourceVersion=0
+
+200 OK
+{
+  "kind": "ApiRouteList",
+  "metadata": { "resourceVersion": "84213" },
+  "items": [ { "metadata": { "name": "asset-query" }, "spec": { ... } } ]
+}
+```
+
+**2) WATCH — 그 이후 계속**
+
+```text
+GET /apis/example.com/v1/namespaces/default/apiroutes?watch=true&resourceVersion=84213
+
+200 OK
+Transfer-Encoding: chunked
+
+{"type":"ADDED",   "object":{"metadata":{"name":"asset-query","resourceVersion":"84219"},...}}
+{"type":"MODIFIED","object":{"metadata":{"name":"asset-query","resourceVersion":"84501"},...}}
+{"type":"DELETED", "object":{"metadata":{"name":"asset-query","resourceVersion":"84702"},...}}
+```
+
+응답이 끝나지 않는 HTTP 스트림이다. 커넥션을 열어두고 **서버가 밀어준다.** 변경이 없으면 네트워크에 아무것도 흐르지 않는다.
+
+**3) 로컬 캐시에 반영**
+
+받은 이벤트로 메모리 안의 Store 를 갱신한다. 그래서 reconcile 안에서 CR 을 조회해도 **apiserver 로 요청이 나가지 않는다.** 캐시에서 읽는다. Operator 가 수백 개 CR 을 다뤄도 apiserver 에 부담을 주지 않는 이유다.
+
+**4) WorkQueue 에 키 적재**
+
+이벤트가 곧바로 reconcile 을 호출하지 않는다. `namespace/name` 키만 큐에 넣는다. 같은 CR 에 이벤트가 연달아 오면 키는 하나로 합쳐진다.
+
+```text
+100ms 안에 MODIFIED 3개 도착 (같은 CR)
+  → 큐에 키 1개
+  → reconcile 1회 호출
+```
+
+reconcile 이 에러를 반환하면 지수 백오프로 재시도하고, `RequeueAfter` 를 반환하면 지정 시간 뒤에 다시 호출된다.
+
+### 4.2 polling 과의 차이
+
+| | polling (`@Scheduled`) | watch (Informer) |
+|---|---|---|
+| 주도권 | 클라이언트가 묻는다 | 서버가 밀어준다 |
+| 변경 없을 때 | 매 주기 쿼리 발생 | 트래픽 없음 |
+| 지연 | 최대 주기만큼 | 수십 ms |
+| 커넥션 | 매번 새로 맺음 | 길게 유지 |
+| 누락 | 주기 사이 변경을 놓칠 수 있음 | resourceVersion 으로 이어받음 |
+
+1 절에서 본 xDS 컨트롤 플레인과 같은 모양이다. 내가 만든 xDS 서버가 BackOffice 호출을 받아 DB 를 갱신하고 Envoy 에 push 했던 것처럼, apiserver 가 Controller 에 push 한다. **Operator 는 xDS 구조에서 Envoy 자리가 아니라 Controller 자리**다. 변경을 받아서 실제 세계를 맞추는 쪽이다.
+
+### 4.3 그런데 동기화 배치 같은 면도 있다
+
+watch 만으로는 불안하다. 두 가지 안전장치가 있고, 둘 다 1 절에서 말한 level-triggered 성질을 지탱한다.
+
+**resourceVersion 끊김 → relist**
+
+```text
+410 Gone
+{"kind":"Status","code":410,"reason":"Expired",
+ "message":"too old resource version: 84213 (91002)"}
+```
+
+apiserver 의 watch cache 는 유한하다. Controller 가 오래 멈췄다 깨어나면 그 사이 이력이 캐시에서 밀려났을 수 있다. 그럼 Informer 는 **LIST 부터 다시 한다.** 사실상 동기화 배치 한 바퀴가 돈다.
+
+**주기적 resync**
+
+`controller-runtime` 의 `SyncPeriod` 기본값은 **10시간**(±10% 지터)이다. 이 주기가 되면 캐시에 있는 모든 객체를 다시 큐에 넣는다.
+
+중요한 건 이게 **apiserver 를 다시 조회하는 게 아니라 로컬 캐시에서 재발행**한다는 점이다. 목적은 "CR 은 안 바뀌었는데 실제 리소스가 누군가에 의해 바뀐 경우"의 복구다. 누가 Deployment 를 손으로 지웠다면 CR 이벤트는 없지만 resync 가 돌면서 다시 만들어 준다.
+
+그래서 reconcile 은 **반드시 멱등**이어야 한다. 바뀐 게 없어도 호출되고, 같은 객체에 대해 여러 번 호출된다. 2 절에서 "할 일 없음으로 끝나는 경우가 대부분"이라고 한 이유다.
+
+### 4.4 watch 경로는 어디서 오는가
+
+Informer 가 구독하는 경로는 CRD 정의에서 그대로 조립된다.
+
+![쿠버네티스 API 경로가 CRD 정의에서 조립되는 과정을 보여주는 그림. 경로는 호스트 뒤에 고정 구간인 apis, group 인 example.com, version 인 v1, namespace 구간인 namespaces default, plural 인 apiroutes 로 나뉜다. apis 는 그룹 있는 리소스를 위한 고정 구간이고, example.com 은 CRD 의 spec.group 에서, v1 은 versions 배열의 name 에서, namespaces default 구간은 scope 가 Namespaced 일 때만 생기며, apiroutes 는 spec.names.plural 에서 온다. 아래 왼쪽 상자는 CRD 의 name 이 plural.group 형식으로 강제되고 plural 은 소문자만 가능하다고 설명한다. 아래 오른쪽 상자는 kind 가 경로에 나오지 않는다는 점을 강조하며, kind ApiRoute 는 YAML 의 타입 이름이고 plural apiroutes 는 URL 경로의 이름이며 apiserver 가 kind 를 plural 로 매핑해 라우팅한다고 적혀 있다.](/assets/img/posts/k8s-operator-xds/api-path-anatomy.svg){: .normal width="860" height="330" }
+
+5.1 절에서 정의할 CR 과 대응시켜 보면 이렇다.
+
+| 경로 구간 | 값 | 출처 |
+|---|---|---|
+| group | `example.com` | `spec.group` |
+| version | `v1` | `spec.versions[].name` |
+| plural | `apiroutes` | `spec.names.plural` |
+
+CRD 의 `metadata.name` 이 `<plural>.<group>` 형식이어야 한다는 제약이 이 둘을 묶어 준다. 그래서 CRD 이름만 봐도 watch 경로를 알 수 있다.
+
+**group 이 도메인 형태인 이유**는 이름 충돌 방지다. 패키지명을 `com.example.foo` 로 쓰는 것과 같다. `monitoring.coreos.com`(Prometheus Operator), `kafka.strimzi.io`(Strimzi), `networking.istio.io`(Istio) 처럼 각자 통제하는 도메인을 쓰는 것이 관례다. `k8s.io` 로 끝나는 그룹은 공식 예약 영역이라 쓰면 안 된다.
+
+**`/apis` 와 `/api` 가 다른 것**도 알아두면 혼란이 줄어든다.
+
+```text
+/api/v1/namespaces/default/pods                      ← core 그룹 (그룹명 없음)
+/apis/apps/v1/namespaces/default/deployments         ← 그룹 있음
+/apis/example.com/v1/namespaces/default/apiroutes    ← 커스텀
+```
+
+Pod, Service, ConfigMap 같은 초기 리소스는 그룹 개념이 생기기 전에 만들어져서 그룹이 없다. 그래서 YAML 에도 `apiVersion: v1` 이라고 쓴다. 역사적 유산이다.
+
+### 4.5 권한이 없으면 시작조차 못 한다
+
+Controller 도 apiserver 입장에서는 그냥 클라이언트다. RBAC 가 없으면 `403 Forbidden` 을 받는다.
+
+```yaml
+rules:
+  - apiGroups: ["example.com"]
+    resources: ["apiroutes"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+  - apiGroups: ["example.com"]
+    resources: ["apiroutes/status"]   # status 서브리소스는 따로 지정해야 한다
+    verbs: ["get", "update", "patch"]
+```
+
+`list` 와 `watch` 가 없으면 Informer 가 아예 시작되지 못한다. Operator 를 배포했는데 reconcile 이 한 번도 호출되지 않는다면 여기를 먼저 본다.
+
+reconcile 결과를 CR 에 되돌려 쓸 때는 `status` 서브리소스를 쓴다. 3 절에서 본 spec/status 분리가 여기서 실제로 쓰인다.
+
+```text
+PATCH /apis/example.com/v1/namespaces/default/apiroutes/asset-query/status
+Content-Type: application/merge-patch+json
+
+{"status":{"conditions":[{"type":"Ready","status":"True","reason":"EnvoyConfigPushed"}]}}
+```
+
+### 4.6 직접 확인해 보기
+
+개념보다 한 번 보는 게 빠르다.
+
+```bash
+# kubectl 이 실제로 날리는 요청을 그대로 보기
+kubectl get apiroutes -w --v=8
+
+# 인증만 kubectl 에 맡기고 경로를 직접 두드리기
+kubectl get --raw /apis/example.com/v1 | python3 -m json.tool
+
+# 등록된 리소스의 그룹 · 스코프 · kind 를 한눈에
+kubectl api-resources --api-group=example.com
+# NAME        SHORTNAMES   APIVERSION       NAMESPACED   KIND
+# apiroutes   ar           example.com/v1   true         ApiRoute
+
+# apiserver 를 localhost 로 프록시해 watch 스트림을 직접 받기
+kubectl proxy --port=8001 &
+curl -s 'http://localhost:8001/apis/example.com/v1/namespaces/default/apiroutes?watch=true'
+```
+
+마지막 명령을 띄워 두고 다른 터미널에서 CR 을 수정하면 이벤트가 한 줄씩 흘러나온다. **Controller 가 보는 것과 완전히 같은 스트림**이다.
+
+## 5. Envoy 라우팅을 CRD 로 다뤄 본다
 
 개념만으로는 잘 안 붙으니 실제로 만들어 보자. 목표는 이렇다. **Envoy 의 라우팅과 RateLimit 정책을 CR 로 선언하면, 컨트롤러가 그걸 xDS 로 변환해 Envoy 에 push 한다.**
 
@@ -136,7 +306,7 @@ Java 에는 fabric8 Kubernetes Client 기반의 **Java Operator SDK** 가 있다
 </dependency>
 ```
 
-### 4.1 CR 을 자바 클래스로 정의한다
+### 5.1 CR 을 자바 클래스로 정의한다
 
 이 클래스가 곧 CRD 가 된다. JPA 엔티티로 DDL 을 생성하는 것과 비슷한 느낌이다.
 
@@ -192,7 +362,7 @@ timeoutSeconds:
 
 Controller 코드에 검증을 넣는 것보다 깔끔하다. **플랫폼의 정책을 API 레벨에서 강제하는 것**이고, 잘못된 선언이 애초에 저장되지 않는다.
 
-### 4.2 사용자가 쓰는 것은 이게 전부다
+### 5.2 사용자가 쓰는 것은 이게 전부다
 
 ```yaml
 apiVersion: gateway.mycompany.com/v1alpha1
@@ -220,7 +390,7 @@ asset-query   /v1/assets    asset-api   true
 
 listener, filter chain, cluster 같은 Envoy 용어가 한 번도 나오지 않는다. **사용자는 Envoy 를 몰라도 되고, 게이트웨이 담당자에게 요청할 필요도 없다.** 이 지점이 뒤에서 "매니지드 서비스"라고 부르는 것의 실체다.
 
-### 4.3 Reconciler 를 구현한다
+### 5.3 Reconciler 를 구현한다
 
 ```java
 @ControllerConfiguration
@@ -303,7 +473,7 @@ public Operator operator(ApiRouteReconciler reconciler) {
 
 ![ApiRoute CR 하나가 Envoy 설정이 되기까지의 전체 경로를 보여주는 구조도. 왼쪽 위에서 사용자가 kind ApiRoute 와 path 와 backend 만 선언하며 Envoy 를 몰라도 된다. 이것이 K8s API Server 로 apply 되어 스키마 검증을 거쳐 etcd 에 저장되고 RBAC 과 변경 이력이 붙으며, 정책 저장소 역할을 API 서버가 대신한다. 오른쪽의 Controller 는 xDS 컨트롤 플레인 역할을 하며 watch 로 변경을 받아 다섯 단계를 수행한다. ApiRoute 를 하나가 아니라 전체 목록으로 읽고, Envoy 리소스인 Route 와 Cluster 와 Listener 로 변환하고, 버전을 내용의 SHA 해시로 만들고, 스냅샷을 통째로 교체하며 부분 수정하지 않고, status 에 accepted 와 pushedAt 을 기록한다. 전체 재구성이므로 자동으로 멱등이며 삭제 처리도 공짜로 된다. 왼쪽 가운데에는 corev1.Endpoints 가 있는데 백엔드 Pod 가 뜨고 죽는 것은 CR 과 무관하게 일어나므로 이것도 watch 대상이며 EDS 를 갱신한다. Controller 는 xDS gRPC 스트림으로 아래쪽 Envoy 데이터 플레인에 전달하고, Envoy 는 LDS 리스너와 RDS 라우트와 CDS 클러스터와 EDS 엔드포인트를 받아 자기 설정을 교체하며 설정 파일 재배포도 프로세스 재시작도 없다. 왼쪽 아래에서 클라이언트 트래픽이 들어와 RateLimit 과 timeout 이 적용된 뒤 백엔드로 프록시된다. 맨 아래에는 컨트롤 플레인을 직접 만들 때와 달라지는 지점은 저장소와 트리거 두 칸뿐이며 변환과 push 로직은 그대로 쓸 수 있다는 결론이 있다.](/assets/img/posts/k8s-operator-xds/apiroute-xds.svg){: .normal width="860" height="440" }
 
-### 4.4 이 예제에서 배울 설계 포인트
+### 5.4 이 예제에서 배울 설계 포인트
 
 **변경분 적용이 아니라 전체 재구성.** CR 하나가 바뀌었다고 그 route 만 고치려 하면 상태 추적이 복잡해진다. 매번 전체 목록을 읽어 스냅샷을 통째로 다시 만들고 교체하면 자동으로 멱등해진다. xDS 가 애초에 state-of-the-world 방식이라 궁합도 맞는다.
 
@@ -315,7 +485,7 @@ public Operator operator(ApiRouteReconciler reconciler) {
 
 **무엇을 노출하고 무엇을 감출지.** `timeoutSeconds` 는 노출했고 filter chain 은 감췄다. `maximum: 30` 으로 상한도 걸었다. 이 선이 곧 플랫폼이 책임지는 범위다.
 
-## 5. 실제 사례 ① istiod
+## 6. 실제 사례 ① istiod
 
 같은 구조의 가장 유명한 구현체가 Istio 다. 사용자는 `VirtualService` 같은 CRD 를 선언하고, 컨트롤 플레인인 istiod 가 그걸 Envoy 설정으로 번역해 사이드카에 내려보낸다. 앞의 ApiRoute 예제와 골격이 같다.
 
@@ -331,7 +501,7 @@ public Operator operator(ApiRouteReconciler reconciler) {
 
 **용어는 구분해 두는 게 좋다.** istiod 를 보통 Operator 라고 부르지는 않는다. 컨트롤 플레인이라고 부른다. 다만 CRD 를 watch 해서 현실을 수렴시키는 동작은 정확히 같은 패턴이다. 한편 `IstioOperator` 라는 CRD 가 따로 있었는데 그건 Istio 자체의 설치와 수명주기 관리용이고, 지금은 helm 이나 istioctl 쪽으로 정리됐다. 이름이 겹쳐서 헷갈리기 쉬운 부분이다.
 
-## 6. 실제 사례 ② Strimzi
+## 7. 실제 사례 ② Strimzi
 
 Kafka 를 K8s 위에서 운영하는 Operator 다. istiod 와 같은 패턴이면서, **현실을 바꾸는 손이 다르다**는 점에서 좋은 대조가 된다.
 
@@ -347,7 +517,7 @@ Kafka 를 K8s 위에서 운영하는 Operator 다. istiod 와 같은 패턴이�
 
 **자동화하지 않은 것도 판단이다.** 브로커를 3개에서 5개로 늘리면 Pod 와 PVC 와 인증서는 늘어나지만 기존 파티션은 그대로 남는다. 데이터는 따라가지 않는다. 그래서 재분배는 `KafkaRebalance` CR 로 따로 선언하게 되어 있다. 증설과 재분배를 별개 관심사로 분리한 것이다. 한편 컨트롤러 역할을 포함한 노드 풀은 스케일링 자체가 막혀 있다. Raft 쿼럼 특성 때문인데, **잘못된 선언을 API 레벨에서 거부하는 것도 Operator 의 역할**이다.
 
-## 7. 두 사례를 나란히 놓으면
+## 8. 두 사례를 나란히 놓으면
 
 같은 패턴인데 "현실을 바꾸는 손"이 다르다. 이 축으로 보면 Operator 의 범위가 분명해진다.
 
@@ -362,7 +532,7 @@ Kafka 를 K8s 위에서 운영하는 Operator 다. istiod 와 같은 패턴이�
 
 Envoy 를 쓰는 쪽이 익숙하다면 왼쪽 열부터 보면 된다. 저장소를 CRD 로 두고 트리거를 watch 로 두면 그대로 istiod 의 축소판이 된다.
 
-## 8. "Operator 기반 Managed Service" 란
+## 9. "Operator 기반 Managed Service" 란
 
 Operator 를 이야기할 때 같이 나오는 말이 매니지드 서비스다. 두 단어가 붙어 다니는데, 가리키는 층이 다르다.
 
@@ -380,11 +550,14 @@ AWS 에서 RDS 를 쓸 때 사용자는 "MySQL 8.0, 레플리카 2대"를 고르
 
 Strimzi 가 증설은 자동화하고 파티션 재분배는 분리한 것, ApiRoute 예제에서 timeout 은 열고 상한은 건 것, istiod 가 Envoy 용어를 감춘 것이 전부 같은 질문에 대한 답이다.
 
-## 9. 정리
+## 10. 정리
 
 - **Operator = CRD + Controller.** K8s 밖의 도구가 아니라 컨트롤 플레인의 연장이다.
 - **CRD** 는 API 서버에 타입과 스키마를 등록하는 것, **CR** 은 그 타입의 인스턴스, **Controller** 는 CR 을 보고 현실을 맞추는 쪽이다. CRD 만으로는 아무 일도 일어나지 않는다.
 - **reconcile** 은 장부와 현실을 대조해 현실을 맞추는 일이다. 루프로 계속 돌기 때문에 멱등성이 전제다.
+- Controller 는 **etcd 를 polling 하지 않는다.** apiserver 에 list 한 번, 그 뒤로는 watch 스트림을 받는다. etcd 와 말하는 것은 apiserver 하나뿐이고, `kubectl` 도 같은 API 를 쓰는 또 하나의 클라이언트다.
+- watch 가 구독하는 경로(`/apis/{group}/{version}/{plural}`)는 **CRD 정의에서 그대로 조립된다.** 그래서 CRD 이름만 봐도 경로를 알 수 있다.
+- 그럼에도 **relist(410)** 와 **주기적 resync(기본 10시간)** 라는 동기화 배치 성격의 안전장치가 있다. 멱등성이 필요한 또 하나의 이유다.
 - 호출 시점에 전파하는 컨트롤 플레인은 **edge-triggered**, Operator 는 **level-triggered** 다. 둘 다 재배포 없이 런타임에 반영한다는 모델은 같지만, 놓친 순간을 스스로 복구하는가에서 갈린다.
 - **istiod 와 Strimzi** 는 같은 패턴의 두 얼굴이다. 한쪽은 프록시에 push 하고, 다른 한쪽은 리소스를 만들고 Admin API 를 호출한다.
 - "Operator 기반 매니지드 서비스"는 결국 **운영 지식을 사람이 아니라 플랫폼에 넣고, 사용자에게는 단순한 인터페이스만 남기는 일**이다.

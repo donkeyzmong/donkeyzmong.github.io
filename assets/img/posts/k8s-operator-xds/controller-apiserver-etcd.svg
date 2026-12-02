@@ -1,0 +1,63 @@
+<svg preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 420" width="860" height="420" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif">
+  <rect width="860" height="420" fill="#fbfbfa"/>
+
+  <text x="24" y="32" font-size="12" font-weight="700" fill="#1c1917">Controller 는 etcd 를 모른다 — apiserver 만 본다</text>
+
+  <!-- Controller -->
+  <rect x="24" y="118" width="196" height="104" rx="5" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="122" y="144" font-size="13" font-weight="700" fill="#1c1917" text-anchor="middle">Operator Controller</text>
+  <text x="122" y="166" font-size="10" fill="#3730a3" text-anchor="middle">Informer + reconcile</text>
+  <text x="122" y="184" font-size="10" fill="#78716c" text-anchor="middle">etcd 주소를 알 필요가 없다</text>
+  <text x="122" y="202" font-size="10" fill="#78716c" text-anchor="middle">인증서도 필요 없다</text>
+
+  <!-- apiserver -->
+  <rect x="332" y="118" width="196" height="104" rx="5" fill="#ccfbf1" stroke="#44403c" stroke-width="1.5"/>
+  <text x="430" y="144" font-size="13" font-weight="700" fill="#1c1917" text-anchor="middle">kube-apiserver</text>
+  <text x="430" y="166" font-size="10" fill="#115e59" text-anchor="middle">인증 · 인가(RBAC) · admission</text>
+  <text x="430" y="184" font-size="10" fill="#115e59" text-anchor="middle">스키마 검증 · watch cache</text>
+  <text x="430" y="202" font-size="10" fill="#78716c" text-anchor="middle">모든 요청이 지나는 단일 관문</text>
+
+  <!-- etcd -->
+  <rect x="640" y="118" width="196" height="104" rx="5" fill="#faece7" stroke="#44403c" stroke-width="1.5"/>
+  <text x="738" y="144" font-size="13" font-weight="700" fill="#1c1917" text-anchor="middle">etcd</text>
+  <text x="738" y="166" font-size="10" fill="#993c1d" text-anchor="middle">유일한 영속 저장소</text>
+  <text x="738" y="184" font-size="10" fill="#78716c" text-anchor="middle">apiserver 만 접근한다</text>
+  <text x="738" y="202" font-size="10" fill="#78716c" text-anchor="middle">컨트롤러는 직접 못 본다</text>
+
+  <!-- Controller -> apiserver -->
+  <text x="276" y="140" font-size="10" font-weight="600" fill="#1c1917" text-anchor="middle">list + watch</text>
+  <line x1="220" y1="154" x2="320" y2="154" stroke="#44403c" stroke-width="2"/>
+  <polygon points="326,154 316,149 316,159" fill="#44403c"/>
+
+  <!-- apiserver -> Controller (event stream) -->
+  <line x1="320" y1="186" x2="232" y2="186" stroke="#b45309" stroke-width="2"/>
+  <polygon points="226,186 236,181 236,191" fill="#b45309"/>
+  <text x="276" y="206" font-size="10" font-weight="600" fill="#b45309" text-anchor="middle">이벤트 스트림</text>
+  <text x="276" y="222" font-size="9" fill="#78716c" text-anchor="middle">push, polling 아님</text>
+
+  <!-- apiserver <-> etcd -->
+  <text x="584" y="140" font-size="10" font-weight="600" fill="#1c1917" text-anchor="middle">watch</text>
+  <line x1="528" y1="162" x2="628" y2="162" stroke="#44403c" stroke-width="2"/>
+  <polygon points="634,162 624,157 624,167" fill="#44403c"/>
+  <line x1="628" y1="186" x2="536" y2="186" stroke="#44403c" stroke-width="2"/>
+  <polygon points="530,186 540,181 540,191" fill="#44403c"/>
+
+  <!-- kubectl, peer client -->
+  <rect x="332" y="276" width="196" height="62" rx="5" fill="#f1efe8" stroke="#44403c" stroke-width="1.5"/>
+  <text x="430" y="300" font-size="12" font-weight="700" fill="#1c1917" text-anchor="middle">kubectl</text>
+  <text x="430" y="320" font-size="10" fill="#78716c" text-anchor="middle">같은 REST API 를 쓰는 클라이언트</text>
+  <line x1="430" y1="270" x2="430" y2="228" stroke="#78716c" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <polygon points="430,222 425,232 435,232" fill="#78716c"/>
+
+  <!-- kubelet / scheduler, same gate -->
+  <rect x="24" y="276" width="196" height="62" rx="5" fill="#f1efe8" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="122" y="300" font-size="11" fill="#1c1917" text-anchor="middle">kubelet · scheduler</text>
+  <text x="122" y="320" font-size="10" fill="#78716c" text-anchor="middle">이들도 apiserver 만 본다</text>
+
+  <rect x="640" y="276" width="196" height="62" rx="5" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="738" y="300" font-size="11" font-weight="600" fill="#78350f" text-anchor="middle">RBAC 가 없으면 403</text>
+  <text x="738" y="320" font-size="10" fill="#78350f" text-anchor="middle">list · watch 권한이 필수</text>
+
+  <rect x="24" y="360" width="812" height="34" rx="4" fill="#f5f5f4" stroke="#a8a29e" stroke-width="1.2" stroke-dasharray="5 4"/>
+  <text x="430" y="382" font-size="11" fill="#1c1917" text-anchor="middle">컨트롤러끼리도 서로를 호출하지 않는다. 각자 apiserver 만 보고, 그래서 느슨하게 결합된다.</text>
+</svg>
