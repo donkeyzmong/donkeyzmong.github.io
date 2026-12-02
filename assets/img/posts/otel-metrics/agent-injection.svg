@@ -1,0 +1,77 @@
+<svg preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 420" width="880" height="420" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif">
+  <rect width="880" height="420" fill="#fbfbfa"/>
+
+  <text x="24" y="30" font-size="12" font-weight="700" fill="#1c1917">애노테이션 한 줄이 Agent 주입으로 바뀌는 과정</text>
+
+  <!-- step 1 -->
+  <circle cx="38" cy="64" r="11" fill="#1c1917"/>
+  <text x="38" y="69" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+  <rect x="60" y="46" width="250" height="60" rx="4" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="185" y="68" font-size="11" font-weight="600" fill="#1c1917" text-anchor="middle">Deployment 에 애노테이션</text>
+  <text x="185" y="88" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#3730a3" text-anchor="middle">inject-java: "true"</text>
+
+  <line x1="310" y1="76" x2="368" y2="76" stroke="#44403c" stroke-width="2"/>
+  <polygon points="374,76 364,71 364,81" fill="#44403c"/>
+
+  <!-- step 2 -->
+  <circle cx="392" cy="34" r="11" fill="#1c1917"/>
+  <text x="392" y="39" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+  <rect x="374" y="46" width="230" height="60" rx="4" fill="#f5f5f4" stroke="#44403c" stroke-width="1.5"/>
+  <text x="489" y="68" font-size="11" font-weight="600" fill="#1c1917" text-anchor="middle">kube-apiserver</text>
+  <text x="489" y="88" font-size="9" fill="#78716c" text-anchor="middle">Pod 생성 요청 → admission 단계</text>
+
+  <line x1="604" y1="76" x2="662" y2="76" stroke="#44403c" stroke-width="2"/>
+  <polygon points="668,76 658,71 658,81" fill="#44403c"/>
+
+  <!-- step 3 -->
+  <circle cx="686" cy="34" r="11" fill="#1c1917"/>
+  <text x="686" y="39" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+  <rect x="668" y="46" width="188" height="60" rx="4" fill="#eeedfe" stroke="#44403c" stroke-width="1.5"/>
+  <text x="762" y="68" font-size="11" font-weight="600" fill="#26215c" text-anchor="middle">Mutating Webhook</text>
+  <text x="762" y="88" font-size="9" fill="#78716c" text-anchor="middle">OTel Operator 가 제공</text>
+
+  <!-- down arrow to pod spec -->
+  <path d="M762 106 L762 134 L440 134 L440 160" fill="none" stroke="#44403c" stroke-width="2"/>
+  <polygon points="440,166 435,156 445,156" fill="#44403c"/>
+  <text x="600" y="128" font-size="10" font-weight="600" fill="#b45309" text-anchor="middle">Pod 스펙을 고쳐서 돌려준다</text>
+
+  <!-- step 4: resulting pod -->
+  <circle cx="38" cy="196" r="11" fill="#1c1917"/>
+  <text x="38" y="201" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+  <rect x="60" y="172" width="796" height="150" rx="6" fill="#ffffff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="76" y="194" font-size="11" font-weight="700" fill="#1c1917">실제로 생성되는 Pod — 내 매니페스트에는 없던 것들</text>
+
+  <!-- initContainer -->
+  <rect x="76" y="206" width="230" height="100" rx="4" fill="#faeeda" stroke="#ba7517" stroke-width="1.2"/>
+  <text x="191" y="226" font-size="10" font-weight="600" fill="#412402" text-anchor="middle">initContainer</text>
+  <text x="191" y="244" font-size="9" fill="#78716c" text-anchor="middle">autoinstrumentation-java 이미지</text>
+  <text x="191" y="262" font-size="9" fill="#78716c" text-anchor="middle">javaagent.jar 를</text>
+  <text x="191" y="278" font-size="9" fill="#78716c" text-anchor="middle">emptyDir 로 복사</text>
+  <text x="191" y="296" font-size="9" fill="#b45309" text-anchor="middle">앱 이미지는 건드리지 않는다</text>
+
+  <line x1="306" y1="256" x2="356" y2="256" stroke="#78716c" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <polygon points="362,256 352,251 352,261" fill="#78716c"/>
+  <text x="334" y="246" font-size="9" fill="#78716c" text-anchor="middle">볼륨</text>
+
+  <!-- app container -->
+  <rect x="362" y="206" width="250" height="100" rx="4" fill="#e0e7ff" stroke="#6366f1" stroke-width="1.2"/>
+  <text x="487" y="226" font-size="10" font-weight="600" fill="#26215c" text-anchor="middle">앱 컨테이너 (내 이미지)</text>
+  <text x="487" y="246" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#3730a3" text-anchor="middle">JAVA_TOOL_OPTIONS</text>
+  <text x="487" y="262" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#3730a3" text-anchor="middle">OTEL_SERVICE_NAME</text>
+  <text x="487" y="278" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#3730a3" text-anchor="middle">OTEL_EXPORTER_OTLP_ENDPOINT</text>
+  <text x="487" y="296" font-size="9" fill="#78716c" text-anchor="middle">환경변수가 주입된 상태로 기동</text>
+
+  <line x1="612" y1="256" x2="662" y2="256" stroke="#b45309" stroke-width="2"/>
+  <polygon points="668,256 658,251 658,261" fill="#b45309"/>
+  <text x="640" y="246" font-size="9" font-weight="600" fill="#b45309" text-anchor="middle">OTLP</text>
+
+  <!-- collector -->
+  <rect x="668" y="206" width="172" height="100" rx="4" fill="#fde68a" stroke="#b45309" stroke-width="1.2"/>
+  <text x="754" y="240" font-size="10" font-weight="600" fill="#412402" text-anchor="middle">Collector</text>
+  <text x="754" y="260" font-size="9" fill="#78716c" text-anchor="middle">OpenTelemetryCollector</text>
+  <text x="754" y="276" font-size="9" fill="#78716c" text-anchor="middle">CR 이 만든 Deployment</text>
+
+  <rect x="24" y="338" width="832" height="52" rx="4" fill="#fef3c7" stroke="#b45309" stroke-width="1.2"/>
+  <text x="440" y="358" font-size="11" fill="#78350f" text-anchor="middle">Dockerfile 에 Agent 를 넣지 않는다. 이미지 재빌드도 없다.</text>
+  <text x="440" y="378" font-size="10" fill="#78350f" text-anchor="middle">주입은 Pod 생성 시점에만 일어나므로, 애노테이션을 추가한 뒤에는 롤아웃이 필요하다</text>
+</svg>

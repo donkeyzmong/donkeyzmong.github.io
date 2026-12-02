@@ -50,7 +50,7 @@ OpenTelemetry Java Agent 는 **코드를 한 줄도 고치지 않고** 이 일�
 7. [4단계 - Grafana 설정](#4단계---grafana-설정)
 8. [전체 docker-compose](#전체-docker-compose)
 9. [메트릭 이름 변환 함정](#메트릭-이름-변환-함정)
-10. [Kubernetes 에 올릴 때](#kubernetes-에-올릴-때)
+10. [Kubernetes 에서는 Operator 로 바뀐다](#kubernetes-에서는-operator-로-바뀐다)
 11. [문제가 생겼을 때](#문제가-생겼을-때)
 12. [정리](#정리)
 
@@ -513,63 +513,356 @@ curl -s 'localhost:9090/api/v1/query?query=jvm_memory_used_bytes' | python3 -m j
 
 서비스 수가 많지 않으면 앞쪽이 훨씬 쓰기 편하다.
 
-## Kubernetes 에 올릴 때
+## Kubernetes 에서는 Operator 로 바뀐다
 
-docker-compose 구성을 그대로 옮기면 되지만 세 가지가 달라진다.
+docker-compose 로 만든 그 구성을 쿠버네티스에 그대로 옮길 수도 있다. Deployment, Service, ConfigMap 을 직접 쓰면 된다. 그런데 이 영역은 **이미 Operator 로 다 만들어져 있다.**
 
-### 1) Agent 주입 방식
-
-파드마다 Agent jar 를 넣는 방법은 셋이다.
-
-| 방식 | 장점 | 단점 |
+| 구간 | Operator | CRD |
 | --- | --- | --- |
-| 이미지에 포함 | 단순, 버전 고정 명확 | 이미지 재빌드 필요 |
-| initContainer + emptyDir | 앱 이미지 불변 | 매니페스트가 복잡해진다 |
-| OTel Operator 자동 주입 | 애노테이션 한 줄 | Operator 운영 부담 |
+| Java Agent 주입 | OpenTelemetry Operator | `Instrumentation` |
+| Collector | OpenTelemetry Operator | `OpenTelemetryCollector` |
+| Prometheus scrape | Prometheus Operator | `ServiceMonitor`, `PrometheusRule` |
+| Grafana | Grafana Operator | `Grafana`, `GrafanaDatasource`, `GrafanaDashboard` |
 
-Operator 방식은 파드에 애노테이션만 붙이면 된다.
+![OpenTelemetry 파이프라인을 CR 로 선언하는 구조도. 맨 위는 내가 작성하는 CR 계층으로 Agent 주입을 설정하는 Instrumentation, receivers 와 processors 와 exporters 를 담는 OpenTelemetryCollector, scrape 대상과 주기를 정하는 ServiceMonitor, 인스턴스와 데이터소스와 대시보드를 담당하는 Grafana 관련 CR 들이 있다. 가운데는 각 CR 을 watch 해서 reconcile 하는 Operator 계층으로 OpenTelemetry Operator 두 개와 Prometheus Operator, Grafana Operator 가 있다. 맨 아래는 실제로 생기는 리소스 계층으로, MutatingWebhook 이 initContainer 와 환경변수를 주입하고, Collector 의 Deployment 와 Service 와 ConfigMap 과 ServiceAccount 가 생성되며, prometheus.yml 이 재생성되고 Secret 이 갱신되어 reload 되고, Grafana Deployment 가 만들어지고 HTTP API 로 대시보드가 등록된다. 하단에는 UI 에서 손으로 고친 설정은 다음 reconcile 에 되돌아오며 선언한 YAML 이 유일한 진실이라고 적혀 있다.](/assets/img/posts/otel-metrics/operator-pipeline.svg){: .normal width="880" height="470" }
 
-```yaml
-metadata:
-  annotations:
-    instrumentation.opentelemetry.io/inject-java: "true"
+경계가 뚜렷하다. **위쪽은 내가 쓰는 YAML, 아래쪽은 Operator 가 맞춰 주는 리소스다.** `prometheus.yml` 을 손으로 고치는 일이 없어지고, Grafana 대시보드가 Git 에서 관리되기 시작한다.
+
+### 1) 설치 — Operator 가 먼저다
+
+```bash
+# OTel Operator 는 webhook 때문에 cert-manager 가 선행 조건이다
+helm repo add jetstack https://charts.jetstack.io
+helm install cert-manager jetstack/cert-manager \
+  -n cert-manager --create-namespace --set crds.enabled=true
+
+helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts
+helm install otel-operator open-telemetry/opentelemetry-operator \
+  -n opentelemetry --create-namespace
+
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm install kps prometheus-community/kube-prometheus-stack \
+  -n monitoring --create-namespace
+
+helm repo add grafana https://grafana.github.io/helm-charts
+helm install grafana-operator grafana/grafana-operator -n monitoring
 ```
 
-서비스가 많으면 Operator 가 압도적으로 편하다. 몇 개뿐이면 이미지에 포함시키는 쪽이 운영 변수가 적다.
+CRD 가 등록됐는지 확인한다.
 
-### 2) Collector 배치
+```bash
+kubectl get crd | grep -E 'opentelemetry|monitoring.coreos|grafana'
+# instrumentations.opentelemetry.io
+# opentelemetrycollectors.opentelemetry.io
+# servicemonitors.monitoring.coreos.com
+# grafanadashboards.grafana.integreatly.org
+# ...
+```
 
-| 형태 | 용도 |
+### 2) Instrumentation — Agent 를 이미지에서 빼낸다
+
+이게 가장 체감이 큰 부분이다. 앞에서 만든 Dockerfile 이 필요 없어진다.
+
+```yaml
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata:
+  name: java-instrumentation
+  namespace: commerce
+spec:
+  exporter:
+    endpoint: http://otel-collector:4317
+  propagators:
+    - tracecontext
+    - baggage
+  sampler:
+    type: parentbased_traceidratio
+    argument: "0.1"
+  java:
+    image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:2.9.0
+    env:
+      - name: OTEL_METRICS_EXPORTER
+        value: otlp
+      - name: OTEL_TRACES_EXPORTER
+        value: none
+      - name: OTEL_LOGS_EXPORTER
+        value: none
+      - name: OTEL_METRIC_EXPORT_INTERVAL
+        value: "15000"
+    resources:
+      limits:   { cpu: 100m, memory: 64Mi }
+```
+
+그리고 애플리케이션 Deployment 에는 **애노테이션 한 줄**만 넣는다.
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-api
+  namespace: commerce
+spec:
+  template:
+    metadata:
+      annotations:
+        instrumentation.opentelemetry.io/inject-java: "true"
+    spec:
+      containers:
+        - name: app
+          image: myapp:1.0          # Agent 가 들어 있지 않은 그냥 내 이미지
+```
+
+![애노테이션 한 줄이 Agent 주입으로 바뀌는 과정을 보여주는 흐름도. 첫째 Deployment 에 inject-java true 애노테이션을 넣는다. 둘째 kube-apiserver 가 Pod 생성 요청을 받아 admission 단계로 보낸다. 셋째 OTel Operator 가 제공하는 Mutating Webhook 이 Pod 스펙을 고쳐서 돌려준다. 넷째 실제로 생성되는 Pod 에는 내 매니페스트에 없던 것들이 들어 있는데, autoinstrumentation-java 이미지를 쓰는 initContainer 가 javaagent.jar 를 emptyDir 로 복사하고 앱 이미지는 건드리지 않으며, 앱 컨테이너에는 JAVA_TOOL_OPTIONS 와 OTEL_SERVICE_NAME 과 OTEL_EXPORTER_OTLP_ENDPOINT 환경변수가 주입된 상태로 기동해 OTLP 로 Collector 에 보낸다. 하단에는 Dockerfile 에 Agent 를 넣지 않고 이미지 재빌드도 없으며, 주입은 Pod 생성 시점에만 일어나므로 애노테이션을 추가한 뒤에는 롤아웃이 필요하다고 적혀 있다.](/assets/img/posts/otel-metrics/agent-injection.svg){: .normal width="880" height="420" }
+
+1. **애노테이션** — Deployment 의 파드 템플릿에 붙인다. Deployment 자체가 아니라 `spec.template.metadata.annotations` 다.
+2. **apiserver** — Pod 생성 요청이 admission 단계를 지난다.
+3. **Mutating webhook** — Operator 가 등록한 webhook 이 Pod 스펙을 고쳐서 돌려준다.
+4. **생성된 Pod** — initContainer 가 Agent jar 를 emptyDir 에 복사하고, 앱 컨테이너에 `JAVA_TOOL_OPTIONS` 와 OTLP 환경변수가 주입된다.
+
+주입 결과를 직접 확인할 수 있다.
+
+```bash
+kubectl get pod order-api-xxxxx -o jsonpath='{.spec.initContainers[*].name}'
+# opentelemetry-auto-instrumentation-java
+
+kubectl get pod order-api-xxxxx -o jsonpath='{.spec.containers[0].env[*].name}'
+# JAVA_TOOL_OPTIONS OTEL_SERVICE_NAME OTEL_EXPORTER_OTLP_ENDPOINT ...
+```
+
+**주의: 주입은 Pod 생성 시점에만 일어난다.** 이미 돌고 있는 Deployment 에 애노테이션을 추가해도 기존 Pod 는 그대로다. `kubectl rollout restart` 가 필요하다.
+
+그리고 `OTEL_SERVICE_NAME` 은 Operator 가 Deployment 이름에서 유추해 넣어 준다. 그 값을 바꾸려면 애노테이션 대신 `Instrumentation` 의 `env` 나 파드의 환경변수로 덮어쓴다.
+
+**이미지 포함 방식과의 비교**
+
+| | 이미지에 포함 | Operator 주입 |
+| --- | --- | --- |
+| Agent 버전 변경 | 전체 서비스 재빌드 | `Instrumentation` CR 한 줄 |
+| 앱 이미지 | Agent 가 섞인다 | 순수하게 유지 |
+| 적용 범위 | 빌드한 서비스만 | 애노테이션 붙인 모든 파드 |
+| 운영 부담 | 없음 | Operator + cert-manager |
+| 끄기 | 재빌드 | 애노테이션 제거 + 롤아웃 |
+
+서비스가 몇 개뿐이면 이미지에 포함시키는 쪽이 변수가 적다. **Agent 버전을 올릴 때 전체를 재빌드해야 하는 시점**이 오면 Operator 가 압도적으로 편해진다.
+
+### 3) OpenTelemetryCollector
+
+`otel-collector-config.yaml` 과 Deployment 를 따로 쓰던 것이 CR 하나로 합쳐진다.
+
+```yaml
+apiVersion: opentelemetry.io/v1beta1
+kind: OpenTelemetryCollector
+metadata:
+  name: otel-collector
+  namespace: commerce
+spec:
+  mode: deployment           # deployment | daemonset | sidecar | statefulset
+  replicas: 2
+  resources:
+    requests: { cpu: 200m, memory: 512Mi }
+    limits:   { cpu: "1",  memory: 1Gi }
+
+  config:
+    receivers:
+      otlp:
+        protocols:
+          grpc: { endpoint: 0.0.0.0:4317 }
+          http: { endpoint: 0.0.0.0:4318 }
+
+    processors:
+      memory_limiter:
+        check_interval: 1s
+        limit_percentage: 75
+        spike_limit_percentage: 15
+      batch:
+        timeout: 10s
+        send_batch_size: 8192
+      # 고카디널리티 속성 제거
+      attributes/drop:
+        actions:
+          - { key: user.id, action: delete }
+
+    exporters:
+      prometheus:
+        endpoint: 0.0.0.0:8889
+        resource_to_telemetry_conversion: { enabled: true }
+        add_metric_suffixes: true
+
+    service:
+      pipelines:
+        metrics:
+          receivers: [otlp]
+          processors: [memory_limiter, batch, attributes/drop]
+          exporters: [prometheus]
+```
+
+이 CR 하나가 **Deployment · Service · ConfigMap · ServiceAccount** 를 만든다. `config` 를 수정하면 ConfigMap 이 갱신되고 파드가 롤링된다.
+
+```bash
+kubectl get opentelemetrycollector
+# NAME             MODE         VERSION   READY   AGE
+# otel-collector   deployment   0.121.0   2/2     5m
+
+# 소유 관계 확인 — 이 CR 이 만든 것들
+kubectl get deploy,svc,cm -l app.kubernetes.io/instance=commerce.otel-collector
+```
+
+`mode` 선택 기준은 docker-compose 와 달라지는 지점이다.
+
+| mode | 용도 |
 | --- | --- |
-| DaemonSet | 노드별 수집. 네트워크 홉이 짧고 노드 장애 영향이 국소적 |
-| Deployment (gateway) | 중앙 집중. 테일 샘플링이나 집계가 필요할 때 |
-| 둘 다 (agent + gateway) | 대규모. DaemonSet 이 받아 gateway 로 중계 |
+| `deployment` | 중앙 집중(gateway). 테일 샘플링이나 집계가 필요할 때 |
+| `daemonset` | 노드별 수집. 네트워크 홉이 짧고 노드 장애 영향이 국소적 |
+| `sidecar` | 파드별. `sidecar.opentelemetry.io/inject` 애노테이션으로 주입 |
+| `statefulset` | target allocator 와 함께 Prometheus 수집을 분산할 때 |
 
-처음에는 Deployment 하나로 시작해도 된다. 트래픽이 늘면 DaemonSet 을 앞단에 추가한다.
+처음에는 `deployment` 하나로 시작하면 된다. 트래픽이 늘면 `daemonset` 을 앞단에 두고 gateway 로 중계하는 2단 구성으로 간다.
 
-### 3) scrape 설정
+### 4) ServiceMonitor
 
-Prometheus Operator 를 쓴다면 `ServiceMonitor` 로 선언한다.
+`prometheus.yml` 의 `scrape_configs` 를 손으로 쓰지 않는다.
 
 ```yaml
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
   name: otel-collector
+  namespace: commerce
   labels:
-    release: kube-prometheus-stack
+    release: kps              # kube-prometheus-stack 이 찾는 레이블
 spec:
+  namespaceSelector:
+    matchNames: [commerce]
   selector:
     matchLabels:
-      app: otel-collector
+      app.kubernetes.io/name: otel-collector
   endpoints:
-    - port: prometheus      # 8889 (앱 메트릭)
+    - port: prometheus        # 8889 — 앱 메트릭
       interval: 15s
-    - port: metrics         # 8888 (collector 자신)
+    - port: metrics           # 8888 — collector 자신
       interval: 30s
 ```
 
-Service 에 두 포트의 `name` 을 반드시 지정해야 한다. `ServiceMonitor` 는 포트 번호가 아니라 이름으로 참조한다.
+걸리는 지점이 두 개 있다.
+
+✔ **`labels` 가 Prometheus CR 의 `serviceMonitorSelector` 와 맞아야 한다.** kube-prometheus-stack 은 기본적으로 `release: <릴리스명>` 레이블을 찾는다. 이게 안 맞으면 ServiceMonitor 를 만들어도 아무 일도 일어나지 않는다. 조용히 무시된다.
+
+✔ **`port` 는 포트 번호가 아니라 Service 의 포트 `name` 이다.** Collector CR 이 만든 Service 에서 이름을 확인해야 한다.
+
+```bash
+# 포트 이름 확인
+kubectl get svc otel-collector -o jsonpath='{.spec.ports[*].name}'
+
+# ServiceMonitor 가 실제로 반영됐는지
+kubectl get prometheus -n monitoring -o jsonpath='{.items[0].spec.serviceMonitorSelector}'
+
+# Prometheus 가 타겟을 잡았는지
+kubectl port-forward -n monitoring svc/kps-prometheus 9090:9090
+# → localhost:9090/targets
+```
+
+### 5) Grafana
+
+v5 부터 **대시보드가 Grafana 인스턴스를 선택한다.** v4 와 방향이 반대다.
+
+```yaml
+apiVersion: grafana.integreatly.org/v1beta1
+kind: Grafana
+metadata:
+  name: grafana
+  namespace: monitoring
+  labels:
+    dashboards: "grafana"      # 아래 CR 들이 이 레이블로 찾아온다
+spec:
+  config:
+    log:
+      mode: "console"
+    security:
+      admin_user: root
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDatasource
+metadata:
+  name: prometheus
+  namespace: monitoring
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: "grafana"
+  datasource:
+    name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://kps-prometheus:9090
+    isDefault: true
+    jsonData:
+      timeInterval: "15s"
+      httpMethod: POST
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: jvm-metrics
+  namespace: monitoring
+spec:
+  resyncPeriod: 30s
+  instanceSelector:
+    matchLabels:
+      dashboards: "grafana"
+  json: >
+    {
+      "title": "JVM Metrics",
+      "panels": [ ... ]
+    }
+```
+
+JSON 을 CR 에 인라인으로 넣는 게 부담되면 외부 참조도 된다.
+
+```yaml
+spec:
+  url: https://raw.githubusercontent.com/myorg/dashboards/main/jvm.json
+  # 또는
+  configMapRef:
+    name: jvm-dashboard
+    key: dashboard.json
+  # 또는 grafana.com 공식 대시보드 ID
+  grafanaCom:
+    id: 4701
+```
+
+`resyncPeriod` 가 중요하다. **UI 에서 대시보드를 손으로 고쳐도 이 주기마다 선언한 상태로 되돌아온다.** 실수로 남이 고친 걸 되돌려 준다는 뜻이기도 하고, UI 로 실험하던 걸 날려 버린다는 뜻이기도 하다. 개발 중에는 `resyncPeriod` 를 길게 두고, 완성된 대시보드만 CR 로 옮기는 편이 낫다.
+
+```bash
+kubectl get grafanadashboard -n monitoring
+# NAME          NO MATCHING INSTANCES   LAST RESYNC   AGE
+# jvm-metrics   False                   12s           5m
+```
+
+`NO MATCHING INSTANCES` 가 `True` 면 `instanceSelector` 가 Grafana CR 의 레이블과 안 맞는 것이다.
+
+### 6) 한 단계 더 — 상위 CR 로 묶기
+
+여기까지 오면 서비스 하나를 관측 대상으로 올릴 때마다 CR 네 개를 써야 한다. 서비스가 수십 개면 반복이 많다.
+
+플랫폼 조직이 흔히 하는 다음 수는 **이들을 묶는 상위 CR 을 직접 만드는 것**이다.
+
+```yaml
+apiVersion: platform.mycompany.com/v1
+kind: ObservabilityStack
+metadata:
+  name: order-api
+  namespace: commerce
+spec:
+  service: order-api
+  tier: critical            # standard | critical
+  endpoints:
+    - /api/items
+    - /api/orders
+```
+
+이 CR 하나를 받은 Controller 가 `Instrumentation`, `ServiceMonitor`, `GrafanaDashboard`, `PrometheusRule` 을 만든다. 서비스 팀은 YAML 열 줄만 쓰고, **샘플링 비율·scrape 주기·보존 기간·알림 임계치 같은 운영 정책은 `tier` 값으로 플랫폼이 결정**한다.
+
+Operator 가 다른 Operator 의 CR 을 만드는 구조이고, 이 글에서 본 패턴이 한 단계 위에서 그대로 반복된다. 운영 지식을 문서나 사람의 손이 아니라 컨트롤러에 넣는다는 점에서, Operator 패턴의 본래 목적에 가장 가까운 사용법이다.
 
 ## 문제가 생겼을 때
 
@@ -584,6 +877,18 @@ Service 에 두 포트의 `name` 을 반드시 지정해야 한다. `ServiceMoni
 | 값이 끊겨 보인다 | `scrape_interval` 과 `export.interval` 불일치 |
 | Collector 메모리가 계속 는다 | `batch` 미설정, 또는 백엔드 장애로 큐 적재 |
 | 레이블이 폭발했다 | 고카디널리티 속성 (user id, request id) 이 메트릭에 붙었는지 |
+
+**Operator 를 쓸 때 추가로 걸리는 것들**
+
+| 증상 | 확인할 것 |
+| --- | --- |
+| 애노테이션을 붙였는데 주입이 안 된다 | 기존 Pod 는 그대로다 — `kubectl rollout restart` 필요 |
+| 주입이 전혀 동작하지 않는다 | cert-manager 설치 여부, webhook 인증서 상태 |
+| 애노테이션 위치 | `spec.template.metadata.annotations` 여야 한다. Deployment 의 metadata 가 아니다 |
+| ServiceMonitor 를 만들었는데 조용하다 | `labels` 가 Prometheus CR 의 `serviceMonitorSelector` 와 맞는지 |
+| ServiceMonitor 가 타겟을 못 잡는다 | `port` 는 번호가 아니라 Service 포트의 `name` |
+| 대시보드가 안 올라온다 | `kubectl get grafanadashboard` 의 `NO MATCHING INSTANCES` 확인 |
+| UI 에서 고친 대시보드가 되돌아간다 | 정상 동작이다 — `resyncPeriod` 때문 |
 
 마지막 항목은 비용과 직결된다. 메트릭 레이블에 요청 ID 나 사용자 ID 가 들어가면 시계열 수가 폭발해 Prometheus 메모리가 터진다. Collector 의 `attributes` processor 로 걸러내는 것이 안전하다.
 
@@ -615,6 +920,12 @@ processors:
 
 ✔ 메트릭 레이블에 고카디널리티 속성이 들어가지 않도록 Collector 에서 걸러낸다
 
+✔ 쿠버네티스에서는 이 파이프라인이 **이미 Operator 로 만들어져 있다.** `Instrumentation`, `OpenTelemetryCollector`, `ServiceMonitor`, `Grafana*` CR 로 전 구간이 선언형이 된다
+
+✔ `Instrumentation` CR 과 애노테이션 한 줄이면 **Dockerfile 에서 Agent 를 빼낼 수 있다.** 주입은 mutating webhook 이 Pod 생성 시점에 한다
+
+✔ 서비스가 늘면 네 종류 CR 을 묶는 **상위 CR** 을 직접 만드는 것이 다음 수다. 운영 정책을 `tier` 같은 값 하나로 플랫폼이 결정하게 된다
+
 **구간별 점검 순서**
 
 | 순서 | 명령 | 실패하면 |
@@ -632,6 +943,8 @@ processors:
 - [Collector configuration](https://opentelemetry.io/docs/collector/configuration/)
 - [Prometheus exporter (collector-contrib)](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/exporter/prometheusexporter)
 - [OpenTelemetry Operator - Java auto-instrumentation](https://opentelemetry.io/docs/platforms/kubernetes/operator/automatic/)
+- [OpenTelemetry Operator (GitHub)](https://github.com/open-telemetry/opentelemetry-operator)
+- [Instrumentation CRD 레퍼런스](https://github.com/open-telemetry/opentelemetry-operator/blob/main/docs/api/instrumentations.md)
 
 **Prometheus**
 
@@ -642,3 +955,10 @@ processors:
 **Grafana**
 
 - [Provision data sources](https://grafana.com/docs/grafana/latest/administration/provisioning/#data-sources)
+- [grafana-operator](https://github.com/grafana/grafana-operator)
+- [grafana-operator v4 → v5 migration](https://grafana.github.io/grafana-operator/blog/2023/05/27/v4-to-v5-migration)
+
+**Prometheus Operator**
+
+- [ServiceMonitor 설계](https://prometheus-operator.dev/docs/developer/getting-started/)
+- [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack)
