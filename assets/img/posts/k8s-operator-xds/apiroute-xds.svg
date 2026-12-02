@@ -73,6 +73,6 @@
 
   <!-- bottom insight -->
   <rect x="30" y="382" width="800" height="48" rx="4" fill="#ffffff" stroke="#44403c" stroke-width="1.5"/>
-  <text x="46" y="403" font-size="11" font-weight="700" fill="#1c1917">직접 만든 컨트롤 플레인과 달라지는 지점은 왼쪽 두 칸뿐이다</text>
-  <text x="46" y="421" font-size="11" fill="#1c1917">정책 저장소가 DB 에서 K8s API 서버로, 트리거가 폴링에서 watch 로 바뀐다. 변환과 push 는 그대로 쓴다.</text>
+  <text x="46" y="403" font-size="11" font-weight="700" fill="#1c1917">컨트롤 플레인을 직접 만들 때와 달라지는 지점은 왼쪽 두 칸뿐이다</text>
+  <text x="46" y="421" font-size="11" fill="#1c1917">정책 저장소를 K8s API 서버가 대신하고, 트리거가 watch 가 된다. 변환과 push 로직은 그대로 쓸 수 있다.</text>
 </svg>

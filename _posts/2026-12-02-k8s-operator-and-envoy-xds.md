@@ -1,13 +1,13 @@
 ---
-title: "Kubernetes Operator 는 결국 동기화 배치다 - Envoy xDS 로 이해하는 CRD 와 reconcile"
+title: "Kubernetes Operator 를 Envoy xDS 로 이해하기 - CRD, reconcile, 그리고 istiod 와 Strimzi"
 date: 2026-12-02 11:00:00 +0900
 categories: [Backend, Kubernetes]
 tags: [kubernetes, operator, crd, reconcile, envoy, xds, istio, strimzi, java, control-plane]
-description: reconcile 이라는 단어가 어렵게 느껴진다면, 이미 만들어 본 @Scheduled 동기화 배치에서 출발하면 된다. Envoy xDS 컨트롤 플레인을 Operator 로 옮기는 과정으로 CRD 와 Controller 를 정리했다.
+description: Operator 문서를 열면 반드시 나오는 reconcile 을 xDS 컨트롤 플레인과 비교해 정리하고, Envoy 라우팅을 CRD 로 다루는 예제와 istiod · Strimzi 두 구현체를 살펴본다.
 permalink: /posts/k8s-operator-and-envoy-xds/
 image:
-  path: /assets/img/posts/k8s-operator-xds/sync-batch-vs-operator.svg
-  alt: Spring @Scheduled 동기화 배치와 Kubernetes Operator 의 구조 대조
+  path: /assets/img/posts/k8s-operator-xds/edge-vs-level.svg
+  alt: xDS 컨트롤 플레인의 edge-triggered 방식과 Operator 의 level-triggered 방식 비교
 ---
 
 <style>
@@ -36,62 +36,40 @@ image:
 }
 </style>
 
-채용 공고에 이런 문장이 있었다.
+Kubernetes Operator 문서를 열면 반드시 이 문장이 나온다.
 
-> K8S 위에서 Operator 기반 Managed Service 구축 및 개발 리딩
+> 원하는 상태와 현재 상태를 일치시키는 컨트롤 루프
 
-한 줄인데 모르는 말이 세 개다. Operator, Managed Service, 그리고 문서를 열면 반드시 나오는 `reconcile`. 검색하면 "원하는 상태와 현재 상태를 일치시키는 컨트롤 루프"라는 설명이 나오는데, 이 문장이 이미 추상적이라 와닿지 않는다.
+설명 자체가 이미 추상적이라 잘 와닿지 않는다. 그런데 Envoy 의 xDS 컨트롤 플레인을 알고 있다면 이야기가 달라진다. 설정을 파일에 박아 두고 재시작하는 대신 런타임에 지속적으로 내려보낸다는 발상이 양쪽에 똑같이 깔려 있기 때문이다.
 
-그런데 Envoy 로 xDS 컨트롤 플레인을 직접 만들어 본 적이 있다면, 사실 이미 만들어 본 것이다. 이름만 몰랐을 뿐이다.
+이 글은 그 접점을 따라간다. xDS 컨트롤 플레인과 Operator 가 어디까지 같고 어디서 갈라지는지 본 다음, CRD 와 Controller 를 정리하고, Envoy 라우팅을 CRD 로 다루는 예제를 Java 로 만든다. 마지막으로 같은 패턴의 실제 구현체인 **istiod** 와 **Strimzi** 를 본다.
 
-이 글은 그 연결을 따라간다. 먼저 익숙한 Spring 코드에서 출발해서 Operator 가 무엇을 바꾸는지 보고, CRD 와 Controller 를 정리한 다음, Envoy xDS 컨트롤 플레인을 Java 로 Operator 화하는 예제를 만든다. 마지막으로 같은 구조의 실제 구현체인 istiod 와 Strimzi 를 본다.
+## 1. 같은 모델, 다른 트리거
 
-## 1. 이미 만들어 본 코드에서 출발한다
+xDS 컨트롤 플레인의 전형적인 구성은 이렇다. 어드민 화면이나 백오피스 같은 클라이언트가 API 를 호출하면, 컨트롤 플레인이 정책 저장소를 갱신하고(LDS · RDS · CDS · EDS) 그 호출 흐름 안에서 곧바로 Envoy 에 push 한다. 변경 지점이 명확하고, 지연이 짧고, 추적하기도 쉽다.
 
-Envoy 를 OpenAPI Gateway 로 쓰는 상황을 가정하자. 라우팅과 RateLimit 정책은 DB 에 있고, 그걸 Envoy 에 반영해야 한다. Spring 으로 만들면 대개 이렇게 된다.
+Operator 는 방향이 반대다. 아무도 명령하지 않는다. CR 에 적힌 상태와 현실을 계속 대조하다가 어긋나면 맞춘다.
 
-```java
-@Component
-@RequiredArgsConstructor
-public class EnvoyConfigSyncJob {
+![xDS 컨트롤 플레인과 Kubernetes Operator 를 나란히 비교한 그림. 왼쪽은 호출로 전파하는 xDS 컨트롤 플레인으로 edge-triggered 즉 변화의 순간에 반응하는 방식이다. 어드민이나 백오피스 클라이언트에서 운영자가 화면에서 정책을 바꾸고 API 를 호출하면, xDS 서버가 DB 를 갱신하고 그 호출 흐름 안에서 곧바로 push 하며, 변경 지점이 명확하고 지연이 짧다. Envoy 는 받은 설정으로 교체하며 재시작이 없다. 오른쪽은 Kubernetes Operator 로 level-triggered 즉 상태를 계속 확인하는 방식이다. 사용자는 원하는 상태를 CR 에 선언해 두는 것으로 끝이고, Controller 가 CR 의 상태와 현실을 대조해 어긋나 있으면 맞추고 같으면 아무것도 하지 않으며, 아무도 명령하지 않아도 계속 돈다. 점선 화살표가 대조 단계로 되돌아가 루프를 이룬다. 하단 왼쪽 붉은 상자는 놓친 순간은 놓친 채로 남는다는 내용으로, push 가 실패하거나 이벤트가 유실되면 다음 호출이 올 때까지 어긋나 있고 되돌리려면 클라이언트가 다시 호출해야 한다고 설명한다. 하단 오른쪽 상자는 다음 바퀴에 저절로 복구된다는 내용으로, 한 번 실패해도 루프가 또 대조하므로 결국 맞춰지고 누가 Pod 를 지우거나 설정을 손으로 바꿔도 되돌아오며, 대신 멱등성과 전체 재구성이 필수가 된다고 설명한다.](/assets/img/posts/k8s-operator-xds/edge-vs-level.svg){: .normal width="860" height="450" }
 
-    private final ApiRouteRepository repository;      // 정책 저장소(DB)
-    private final XdsSnapshotCache snapshotCache;     // Envoy 로 push 하는 캐시
-    private String lastVersion = "";
+이 차이를 부르는 이름이 있다.
 
-    @Scheduled(fixedDelay = 5000)
-    public void sync() {
-        // 1) 원하는 상태를 읽는다
-        List<ApiRouteEntity> routes = repository.findAllEnabled();
+| | 호출로 전파하는 컨트롤 플레인 | Kubernetes Operator |
+|---|---|---|
+| 변경의 출발점 | 클라이언트의 API 호출 (명령형) | CR 선언 (선언형) |
+| 원하는 상태 보관 | 직접 만든 저장소 | CRD (etcd) |
+| 반영 시점 | 호출 처리 중 즉시 push | 루프가 대조한 뒤 수렴 |
+| 트리거 성격 | **edge-triggered** | **level-triggered** |
+| push 가 실패하면 | 다음 호출까지 어긋난 채로 남음 | 다음 바퀴에 저절로 복구 |
+| 되돌리는 주체 | 클라이언트가 다시 호출해야 함 | 아무도 개입하지 않아도 됨 |
 
-        // 2) Envoy 리소스로 변환한다
-        XdsSnapshot snapshot = toSnapshot(routes);
+쿠버네티스가 굳이 level-triggered 를 택한 이유가 마지막 두 줄에 있다. 이벤트는 유실되고, 프로세스는 재시작하고, 네트워크는 끊긴다. **변화의 순간에만 반응하는 시스템은 그 순간을 놓치면 영원히 어긋나 있게 된다.** 상태를 계속 확인하는 쪽은 한 번 실패해도 다음 바퀴에 회복한다.
 
-        // 3) 내용이 안 바뀌었으면 아무것도 하지 않는다
-        if (snapshot.version().equals(lastVersion)) {
-            return;
-        }
-
-        // 4) 바뀌었으면 밀어넣는다 → Envoy 가 받아간다
-        snapshotCache.setSnapshot("gateway-node", snapshot);
-        lastVersion = snapshot.version();
-    }
-}
-```
-
-특별할 것 없는 동기화 배치다. 5초마다 돌면서 "DB 에 선언된 정책"과 "Envoy 에 적용된 설정"을 맞춘다. 대부분의 호출은 3번에서 그냥 리턴한다. 바뀐 게 없으니까.
-
-**이 메서드가 reconcile 이다.** Operator 가 하는 일이 이것과 다르지 않다.
-
-![Spring @Scheduled 동기화 배치와 Kubernetes Operator 를 네 단계로 나누어 나란히 비교한 그림. 네 단계는 원하는 상태를 담는 곳, 언제 도느냐, 변환 로직, 반영이다. 첫째와 둘째 단계는 노란색으로 표시되어 바뀌는 부분임을 나타낸다. 배치에서는 직접 만든 DB 테이블에 상태를 담고 CRUD API와 검증과 권한도 직접 구현하지만, Operator 에서는 CRD 로 K8s API 서버가 저장하며 검증과 kubectl 과 RBAC 과 이력이 공짜로 따라온다. 트리거는 배치가 fixedDelay 5000 폴링인 반면 Operator 는 watch 이벤트와 주기적 재확인이다. 셋째와 넷째 단계는 청록색으로 표시되어 그대로 재사용되는 부분임을 나타내며, 정책을 Envoy 리소스로 변환하는 로직과 스냅샷을 교체해 xDS gRPC 로 Envoy 에 보내는 반영 과정이 양쪽에서 완전히 동일하다.](/assets/img/posts/k8s-operator-xds/sync-batch-vs-operator.svg){: .normal width="860" height="430" }
-
-바뀌는 건 왼쪽 두 칸뿐이다. **정책 저장소가 DB 에서 K8s API 서버로, 트리거가 폴링에서 watch 로** 바뀐다. 변환 로직과 xDS push 는 그대로 쓴다.
-
-그리고 저장소를 K8s 로 옮기면 따라오는 게 꽤 많다. 관리용 CRUD API 를 만들 필요가 없어지고(`kubectl apply` 가 대신한다), 입력 검증 로직을 짤 필요가 없어지고(스키마가 API 서버에서 거부한다), 권한 관리를 만들 필요가 없어지고(RBAC), 변경 이력도 생긴다. 직접 만들면 전부 내 코드가 되는 것들이다.
+대신 비용이 따라온다. 루프가 계속 도니까 같은 작업이 몇 번이고 다시 실행되고, 그래서 멱등성이 필수가 된다. 아래에서 계속 나올 이야기다.
 
 ## 2. reconcile 이라는 단어
 
-`reconcile` 은 "어긋난 둘을 맞춰서 일치시킨다"는 뜻이다. 사람 사이에 쓰면 화해시킨다는 말이고, 숫자에 쓰면 대조해서 맞춘다는 말이다. **은행 계좌 대조를 영어로 `bank reconciliation` 이라고 한다.** 통장 잔액과 장부 잔액이 안 맞을 때 차이를 찾아 맞추는 그 작업이다. 정산 대조 배치를 만들어 봤다면 이미 reconciliation 을 구현해 본 것이다.
+`reconcile` 은 "어긋난 둘을 맞춰서 일치시킨다"는 뜻이다. 사람 사이에 쓰면 화해시킨다는 말이고, 숫자에 쓰면 대조해서 맞춘다는 말이다. **은행 계좌 대조를 영어로 `bank reconciliation` 이라고 한다.** 통장 잔액과 장부 잔액이 안 맞을 때 차이를 찾아 맞추는 그 작업이다. 정산 대조 배치를 떠올리면 가깝다.
 
 그래서 K8s 의 reconcile 은 이렇게 읽으면 정확하다.
 
@@ -99,7 +77,7 @@ public class EnvoyConfigSyncJob {
 
 ![reconcile 의 동작을 나타낸 흐름도. 왼쪽 위에 장부 즉 원하는 상태가 있고 spec 으로 사용자가 replicas 3 과 timeoutSeconds 3 을 선언한다. 왼쪽 아래에 현실 즉 실제 상태가 있고 Pod 가 2개만 살아있으며 Envoy 설정은 구버전이다. 두 상태가 가운데 대조 단계로 모여 차이가 있는지 판단한다. 차이가 없으면 아무것도 하지 않고 끝나며 실제로 대부분의 호출이 여기서 끝난다. 차이가 있으면 오른쪽으로 가서 현실을 장부 쪽으로 밀어붙이는데, 부족하면 만들고 넘치면 지우고 설정이 낡았으면 새 스냅샷으로 교체한다. 그 뒤 점선 화살표로 다시 대조 단계로 돌아가 무한 반복한다. 하단에는 그래서 멱등성이 전제가 된다는 설명이 있으며, 같은 입력으로 몇 번 호출돼도 결과가 같아야 하고 이미 3개면 아무 일도 하지 않고 끝내는 것이 올바른 동작이라고 적혀 있다. 왼쪽 아래에는 루프를 깨우는 것으로 CR 변경 watch 이벤트, 관련 리소스 변경, 주기적 재확인이 나열되어 있다.](/assets/img/posts/k8s-operator-xds/reconcile-loop.svg){: .normal width="860" height="390" }
 
-코드로 쓰면 정말 단순하다. 이름만 어렵다.
+코드로 쓰면 단순하다. 이름만 어렵다.
 
 ```java
 void reconcile(원하는상태) {
@@ -113,9 +91,9 @@ void reconcile(원하는상태) {
 }
 ```
 
-중요한 건 **"할 일 없음으로 끝나는 경우가 대부분"**이라는 점이다. 이 함수는 이벤트가 올 때마다, 그리고 주기적으로 계속 호출된다. 그래서 몇 번 호출돼도 안전해야 한다. 이걸 멱등성이라고 하고, reconcile 함수를 쓸 때 가장 신경 쓰는 지점이다.
+중요한 건 **"할 일 없음으로 끝나는 경우가 대부분"**이라는 점이다. 이 함수는 이벤트가 올 때마다, 그리고 주기적으로 계속 호출된다.
 
-명령형이 아니라 선언형이라는 점도 여기서 나온다. "Pod 를 만들어라"가 아니라 "3개인 상태를 유지해라"이기 때문에, 누가 Pod 를 하나 지워도 루프가 다음 바퀴에 되돌린다.
+명령형이 아니라 선언형이라는 성질도 여기서 나온다. "Pod 를 만들어라"가 아니라 "3개인 상태를 유지해라"이기 때문에, 누가 Pod 를 하나 지워도 루프가 다음 바퀴에 되돌린다.
 
 ## 3. CRD 와 CR
 
@@ -128,13 +106,13 @@ void reconcile(원하는상태) {
 
 ![CRD 와 CR 과 Controller 의 관계도. 왼쪽 위 CRD 는 타입을 한 번만 등록하는 것으로 kind ApiRoute 와 timeoutSeconds 의 maximum 30 같은 스키마를 담으며 정책을 API 레벨에서 강제한다. 가운데 위에는 등록하면 공짜로 생기는 것으로 REST 엔드포인트와 etcd 영속화, 스키마 검증, kubectl 명령 지원, RBAC 권한 제어, watch 변경 이벤트 스트림이 나열된다. 오른쪽 위 붉은 상자는 CRD 가 해주지 않는 것으로 실제 동작을 꼽으며, replicas 3 을 선언해도 Pod 는 한 개도 생기지 않고 etcd 에 YAML 한 장이 저장됐을 뿐이라고 설명한다. 가운데 줄에는 같은 CRD 로 만든 CR 인스턴스 세 개가 나란히 있는데 asset-query, ledger-query, stat-query 이며 각각 다른 경로와 백엔드와 RateLimit 값을 가진다. 아래쪽 노란 상자는 Controller 로, CR 을 watch 해서 reconcile 루프를 돌며 실제로 Pod 를 만들거나 외부 시스템 설정을 바꾸고, CRD 와 Controller 를 합친 것이 Operator 라고 적혀 있다. 오른쪽 아래에는 비유로 CRD 는 메뉴판에 항목을 올리기, CR 은 손님의 주문서, Controller 는 주방장이라고 정리되어 있다.](/assets/img/posts/k8s-operator-xds/crd-cr-controller.svg){: .normal width="860" height="430" }
 
-여기서 가장 많이 헷갈리는 지점이 오른쪽 위 붉은 상자다. **CRD 만 등록해도 아무 일도 일어나지 않는다.** `replicas: 3` 을 선언했다고 Pod 가 생기지 않는다. etcd 에 YAML 한 장이 저장됐을 뿐이다.
+가장 많이 헷갈리는 지점이 오른쪽 위 붉은 상자다. **CRD 만 등록해도 아무 일도 일어나지 않는다.** `replicas: 3` 을 선언했다고 Pod 가 생기지 않는다. etcd 에 YAML 한 장이 저장됐을 뿐이다.
 
 > CRD 는 "원하는 상태를 적을 칸"을 만들어 주는 것이고, 그 칸을 읽어서 실제로 뭔가 하는 건 Controller 다.
 >
 > **CRD + Controller = Operator**
 
-그러면 왜 ConfigMap 을 안 쓰고 CRD 를 쓰는가. 면접에서도 나올 법한 질문인데, 차이가 분명하다.
+그러면 왜 ConfigMap 을 안 쓰고 CRD 를 쓰는가. 차이가 분명하다.
 
 | | ConfigMap | CRD |
 |---|---|---|
@@ -146,9 +124,13 @@ void reconcile(원하는상태) {
 
 핵심은 **spec/status 분리**다. 사용자는 `spec` 만 쓰고 Controller 는 `status` 에만 쓴다. 권한도 그렇게 나눌 수 있다. 선언형 모델이 깔끔하게 성립하는 이유다.
 
-## 4. Envoy xDS 컨트롤 플레인을 Operator 로 옮긴다
+Operator 가 K8s 밖의 도구가 아니라는 점도 짚어 둘 만하다. 쿠버네티스 자체가 컨트롤러 덩어리다. Deployment 를 만들면 Deployment Controller 가 ReplicaSet 을, ReplicaSet Controller 가 Pod 를, 스케줄러가 노드 배정을 맡는다. 컨트롤러들은 서로를 호출하지 않고 각자 API 서버만 본다. **Operator 는 이 구조에 내 컨트롤러를 하나 더 끼우는 것**이고, 그래서 컨트롤 플레인의 연장이라고 부른다.
 
-이제 1절의 배치를 Operator 로 바꿔 보자. Java 에는 fabric8 Kubernetes Client 기반의 **Java Operator SDK** 가 있다.
+## 4. Envoy 라우팅을 CRD 로 다뤄 본다
+
+개념만으로는 잘 안 붙으니 실제로 만들어 보자. 목표는 이렇다. **Envoy 의 라우팅과 RateLimit 정책을 CR 로 선언하면, 컨트롤러가 그걸 xDS 로 변환해 Envoy 에 push 한다.**
+
+Java 에는 fabric8 Kubernetes Client 기반의 **Java Operator SDK** 가 있다.
 
 ```xml
 <dependency>
@@ -211,7 +193,7 @@ timeoutSeconds:
   maximum: 30        # ← 300초를 선언하면 API 서버가 거부한다
 ```
 
-Controller 코드에 검증을 넣는 것보다 훨씬 깔끔하다. **플랫폼의 정책을 API 레벨에서 강제하는 것**이고, 잘못된 선언이 애초에 저장되지 않는다.
+Controller 코드에 검증을 넣는 것보다 깔끔하다. **플랫폼의 정책을 API 레벨에서 강제하는 것**이고, 잘못된 선언이 애초에 저장되지 않는다.
 
 ### 4.2 사용자가 쓰는 것은 이게 전부다
 
@@ -239,11 +221,9 @@ NAME          PATH          BACKEND     ACCEPTED
 asset-query   /v1/assets    asset-api   true
 ```
 
-listener, filter chain, cluster 같은 Envoy 용어가 한 번도 나오지 않는다. **사용자는 Envoy 를 몰라도 되고, 게이트웨이 담당자에게 요청할 필요도 없다.** 이 지점이 나중에 "매니지드 서비스"라고 부르는 것의 실체다.
+listener, filter chain, cluster 같은 Envoy 용어가 한 번도 나오지 않는다. **사용자는 Envoy 를 몰라도 되고, 게이트웨이 담당자에게 요청할 필요도 없다.** 이 지점이 뒤에서 "매니지드 서비스"라고 부르는 것의 실체다.
 
 ### 4.3 Reconciler 를 구현한다
-
-1절의 `@Scheduled` 메서드가 여기로 옮겨 온다.
 
 ```java
 @ControllerConfiguration
@@ -251,7 +231,7 @@ listener, filter chain, cluster 같은 Envoy 용어가 한 번도 나오지 않�
 public class ApiRouteReconciler implements Reconciler<ApiRoute> {
 
     private final KubernetesClient client;
-    private final XdsSnapshotCache snapshotCache;   // 기존에 만든 것 그대로
+    private final XdsSnapshotCache snapshotCache;
 
     @Override
     public UpdateControl<ApiRoute> reconcile(ApiRoute resource, Context<ApiRoute> context) {
@@ -265,7 +245,7 @@ public class ApiRouteReconciler implements Reconciler<ApiRoute> {
                 .filter(ar -> ar.getMetadata().getDeletionTimestamp() == null)
                 .toList();
 
-        // 2) Envoy 리소스로 변환한다 — 기존 로직 재사용
+        // 2) Envoy 리소스로 변환한다
         XdsSnapshot snapshot = toSnapshot(allRoutes);
 
         // 3) 스냅샷을 통째로 교체한다
@@ -324,7 +304,7 @@ public Operator operator(ApiRouteReconciler reconciler) {
 
 이 Spring Boot 앱을 컨테이너로 만들어 K8s 에 Deployment 로 띄우면, 그게 Operator 다.
 
-![ApiRoute CR 하나가 Envoy 설정이 되기까지의 전체 경로를 보여주는 구조도. 왼쪽 위에서 사용자가 kind ApiRoute 와 path 와 backend 만 선언하며 Envoy 를 몰라도 된다. 이것이 K8s API Server 로 apply 되어 스키마 검증을 거쳐 etcd 에 저장되고 RBAC 과 변경 이력이 붙으며, 정책 저장소 역할을 API 서버가 대신한다. 오른쪽의 Controller 는 xDS 컨트롤 플레인 역할을 하며 watch 로 변경을 받아 다섯 단계를 수행한다. ApiRoute 를 하나가 아니라 전체 목록으로 읽고, Envoy 리소스인 Route 와 Cluster 와 Listener 로 변환하고, 버전을 내용의 SHA 해시로 만들고, 스냅샷을 통째로 교체하며 부분 수정하지 않고, status 에 accepted 와 pushedAt 을 기록한다. 전체 재구성이므로 자동으로 멱등이며 삭제 처리도 공짜로 된다. 왼쪽 가운데에는 corev1.Endpoints 가 있는데 백엔드 Pod 가 뜨고 죽는 것은 CR 과 무관하게 일어나므로 이것도 watch 대상이며 EDS 를 갱신한다. Controller 는 xDS gRPC 스트림으로 아래쪽 Envoy 데이터 플레인에 전달하고, Envoy 는 LDS 리스너와 RDS 라우트와 CDS 클러스터와 EDS 엔드포인트를 받아 자기 설정을 교체하며 설정 파일 재배포도 프로세스 재시작도 없다. 왼쪽 아래에서 클라이언트 트래픽이 들어와 RateLimit 과 timeout 이 적용된 뒤 백엔드로 프록시된다. 맨 아래에는 직접 만든 컨트롤 플레인과 달라지는 지점은 저장소와 트리거 두 칸뿐이며 변환과 push 는 그대로 쓴다는 결론이 있다.](/assets/img/posts/k8s-operator-xds/apiroute-xds.svg){: .normal width="860" height="440" }
+![ApiRoute CR 하나가 Envoy 설정이 되기까지의 전체 경로를 보여주는 구조도. 왼쪽 위에서 사용자가 kind ApiRoute 와 path 와 backend 만 선언하며 Envoy 를 몰라도 된다. 이것이 K8s API Server 로 apply 되어 스키마 검증을 거쳐 etcd 에 저장되고 RBAC 과 변경 이력이 붙으며, 정책 저장소 역할을 API 서버가 대신한다. 오른쪽의 Controller 는 xDS 컨트롤 플레인 역할을 하며 watch 로 변경을 받아 다섯 단계를 수행한다. ApiRoute 를 하나가 아니라 전체 목록으로 읽고, Envoy 리소스인 Route 와 Cluster 와 Listener 로 변환하고, 버전을 내용의 SHA 해시로 만들고, 스냅샷을 통째로 교체하며 부분 수정하지 않고, status 에 accepted 와 pushedAt 을 기록한다. 전체 재구성이므로 자동으로 멱등이며 삭제 처리도 공짜로 된다. 왼쪽 가운데에는 corev1.Endpoints 가 있는데 백엔드 Pod 가 뜨고 죽는 것은 CR 과 무관하게 일어나므로 이것도 watch 대상이며 EDS 를 갱신한다. Controller 는 xDS gRPC 스트림으로 아래쪽 Envoy 데이터 플레인에 전달하고, Envoy 는 LDS 리스너와 RDS 라우트와 CDS 클러스터와 EDS 엔드포인트를 받아 자기 설정을 교체하며 설정 파일 재배포도 프로세스 재시작도 없다. 왼쪽 아래에서 클라이언트 트래픽이 들어와 RateLimit 과 timeout 이 적용된 뒤 백엔드로 프록시된다. 맨 아래에는 컨트롤 플레인을 직접 만들 때와 달라지는 지점은 저장소와 트리거 두 칸뿐이며 변환과 push 로직은 그대로 쓸 수 있다는 결론이 있다.](/assets/img/posts/k8s-operator-xds/apiroute-xds.svg){: .normal width="860" height="440" }
 
 ### 4.4 이 예제에서 배울 설계 포인트
 
@@ -346,9 +326,9 @@ public Operator operator(ApiRouteReconciler reconciler) {
 
 흐름을 글로 쓰면 이렇다. `kubectl apply` 로 VirtualService 를 저장하면 API 서버가 etcd 에 쓰고, istiod 의 Config Controller 가 watch 이벤트를 받아 내부 모델로 변환한 뒤 xDS 서버에 알린다. xDS 서버는 곧바로 보내지 않고 잠깐 기다렸다가(debounce) 변경들을 묶어서 처리한다. 그 다음 영향받는 프록시를 추려 각각에 필요한 설정을 만들어 gRPC 스트림으로 내려보낸다. 적용까지 보통 몇 초다.
 
-직접 만든 컨트롤 플레인과 비교하면 재미있는 지점이 몇 개 있다.
+눈여겨볼 지점이 몇 개 있다.
 
-**debounce 는 폴링이 사라지면서 필요해진 것이다.** 5초 폴링 방식에서는 그 사이의 변경이 자연스럽게 묶였다. watch 로 바꾸면 이벤트가 오는 족족 반응하게 되는데, 롤아웃 중에는 Endpoints 변경이 쏟아진다. 그래서 짧은 시간 동안 모아서 한 번에 처리하는 장치가 들어간다. **이벤트 기반으로 가면 반드시 만나는 문제**다.
+**debounce 는 이벤트 기반이 되면서 필요해진 장치다.** 호출 시점에 전파하는 방식이나 주기적 폴링 방식에서는 변경이 자연스럽게 묶인다. watch 로 바꾸면 이벤트가 오는 족족 반응하게 되는데, 롤아웃 중에는 Endpoints 변경이 쏟아진다. 그래서 짧은 시간 동안 모아서 한 번에 처리한다. **level-triggered 로 가면 반드시 만나는 문제**다.
 
 **추상 수준이 한 겹 더 있다.** 사용자는 Istio 용어로 쓰고 Envoy 용어는 istiod 가 만든다. ApiRoute 예제에서 `path` 와 `backend` 만 노출하고 cluster 이름을 내부에서 조합했던 것과 같은 설계다.
 
@@ -366,7 +346,7 @@ Kafka 를 K8s 위에서 운영하는 Operator 다. istiod 와 같은 패턴이�
 
 **사용자용 API 와 내부 리소스가 분리되어 있다.** `KafkaNodePool` 은 사용자가 직접 만들고 관리하는 리소스지만, `StrimziPodSet` 은 Strimzi 가 내부적으로만 쓰며 손대면 안 되는 리소스다. 잘 설계된 Operator 의 특징이다. 참고로 StrimziPodSet 은 StatefulSet 이 하던 Pod 관리를 대체하려고 만든 것이다. **StatefulSet 의 롤링 방식이 Kafka 에 맞지 않아 자기만의 Pod 관리 리소스를 만들어 버린 것**인데, 운영 지식이 코드가 된 가장 극명한 예다.
 
-**진짜 가치는 변경할 때 나온다.** 클러스터를 처음 띄우는 건 Helm 으로도 된다. Operator 의 값은 그 이후다. `version` 만 올리면 컨트롤러와 브로커를 순서대로, 한 번에 한 대씩, ISR 이 회복될 때까지 기다리며 롤링한다. 중간에 프로토콜 버전과 메타데이터 버전 전환까지 단계적으로 처리한다. Kafka 업그레이드를 손으로 해본 적이 있다면 이 한 줄이 얼마나 많은 걸 숨기는지 알 것이다. 인증서도 아무도 요청하지 않았는데 만기 전에 갱신하고 필요한 Pod 만 순차 재시작한다. **루프가 계속 돌기 때문에 가능한 일**이다.
+**진짜 가치는 변경할 때 나온다.** 클러스터를 처음 띄우는 건 Helm 으로도 된다. Operator 의 값은 그 이후다. `version` 만 올리면 컨트롤러와 브로커를 순서대로, 한 번에 한 대씩, ISR 이 회복될 때까지 기다리며 롤링한다. 중간에 프로토콜 버전과 메타데이터 버전 전환까지 단계적으로 처리한다. Kafka 업그레이드를 손으로 해본 적이 있다면 이 한 줄이 얼마나 많은 걸 숨기는지 알 것이다. 인증서도 아무도 요청하지 않았는데 만기 전에 갱신하고 필요한 Pod 만 순차 재시작한다. **루프가 계속 도는 level-triggered 라서 가능한 일**이다.
 
 **자동화하지 않은 것도 판단이다.** 브로커를 3개에서 5개로 늘리면 Pod 와 PVC 와 인증서는 늘어나지만 기존 파티션은 그대로 남는다. 데이터는 따라가지 않는다. 그래서 재분배는 `KafkaRebalance` CR 로 따로 선언하게 되어 있다. 증설과 재분배를 별개 관심사로 분리한 것이다. 한편 컨트롤러 역할을 포함한 노드 풀은 스케일링 자체가 막혀 있다. Raft 쿼럼 특성 때문인데, **잘못된 선언을 API 레벨에서 거부하는 것도 Operator 의 역할**이다.
 
@@ -383,35 +363,33 @@ Kafka 를 K8s 위에서 운영하는 Operator 다. istiod 와 같은 패턴이�
 | 어려운 지점 | 변경 폭주 제어, 프록시별 설정 범위 | 순서 있는 롤링, 쿼럼, 데이터 이동 |
 | 공통점 | **선언된 상태를 런타임에 지속 수렴시킨다** | 같음 |
 
-직접 만든 xDS 컨트롤 플레인은 왼쪽 열과 같은 종류다. 저장소를 CRD 로 바꾸고 폴링을 watch 로 바꾸면 그대로 istiod 의 축소판이 된다.
+Envoy 를 쓰는 쪽이 익숙하다면 왼쪽 열부터 보면 된다. 저장소를 CRD 로 두고 트리거를 watch 로 두면 그대로 istiod 의 축소판이 된다.
 
-## 8. 그래서 "Operator 기반 Managed Service" 란
+## 8. "Operator 기반 Managed Service" 란
 
-여기까지 오면 처음의 공고 문장이 다르게 읽힌다. 이건 기술 패턴 이야기가 아니라 **서비스 제공 모델** 이야기다.
+Operator 를 이야기할 때 같이 나오는 말이 매니지드 서비스다. 두 단어가 붙어 다니는데, 가리키는 층이 다르다.
 
-AWS 에서 RDS 를 쓸 때 사용자는 "MySQL 8.0, 레플리카 2대"를 고르면 끝이다. 백업과 패치와 페일오버는 플랫폼이 책임진다. 사용자는 DB 전문가가 될 필요가 없다. 이걸 폐쇄망이나 사내 클러스터 안에 직접 만드는 일이 Operator 기반 매니지드 서비스다. 현업 개발팀이 DB 든 Kafka 든 게이트웨이 라우팅이든 **티켓을 끊지 않고 셀프서비스로 받아 쓰게** 만드는 것이고, 그 구현 수단이 Operator다.
-
-두 층을 구분하면 이렇게 된다.
+AWS 에서 RDS 를 쓸 때 사용자는 "MySQL 8.0, 레플리카 2대"를 고르면 끝이다. 백업과 패치와 페일오버는 플랫폼이 책임진다. 사용자는 DB 전문가가 될 필요가 없다. 이걸 폐쇄망이나 사내 클러스터 안에 직접 만드는 일이 Operator 기반 매니지드 서비스다. 현업 개발팀이 DB 든 Kafka 든 게이트웨이 라우팅이든 **티켓을 끊지 않고 셀프서비스로 받아 쓰게** 만드는 것이고, 그 구현 수단이 Operator 다.
 
 | | 기술 패턴 | 서비스 제공 모델 |
 |---|---|---|
 | 무엇 | CRD + reconcile | 플랫폼 엔지니어링 |
 | 관심사 | 멱등성, watch, 수렴 | 어떤 워크로드를 상품화할지, 어디까지 자동화할지 |
-| 핵심 질문 | reconcile 을 어떻게 구현하나 | 고객이 무엇을 직접 하지 않게 만들 것인가 |
+| 핵심 질문 | reconcile 을 어떻게 구현하나 | 사용자가 무엇을 직접 하지 않게 만들 것인가 |
 
-그리고 설계의 핵심 판단은 늘 같은 질문으로 돌아온다.
+설계의 핵심 판단은 늘 같은 질문으로 돌아온다.
 
 > **무엇을 자동화하고, 무엇은 사용자가 의도적으로 선언하게 둘 것인가.**
 
-Strimzi 가 증설은 자동화하고 파티션 재분배는 분리한 것, ApiRoute 예제에서 timeout 은 열고 상한은 건 것, istiod 가 Envoy 용어를 감춘 것이 전부 같은 질문에 대한 답이다. 게이트웨이에 RateLimit 을 붙이면서 "어디까지 플랫폼이 강제하고 어디부터 소비자가 고르게 둘지" 고민해 본 적이 있다면, 이미 이 판단을 해본 것이다.
+Strimzi 가 증설은 자동화하고 파티션 재분배는 분리한 것, ApiRoute 예제에서 timeout 은 열고 상한은 건 것, istiod 가 Envoy 용어를 감춘 것이 전부 같은 질문에 대한 답이다.
 
 ## 9. 정리
 
-- **reconcile** 은 장부와 현실을 대조해 현실을 맞추는 일이고, 루프로 계속 돌기 때문에 멱등성이 전제다. `@Scheduled` 동기화 배치를 만들어 봤다면 이미 구현해 본 구조다.
-- **CRD** 는 K8s API 서버에 타입과 스키마를 등록하는 것, **CR** 은 그 타입의 인스턴스, **Controller** 는 그 CR 을 보고 현실을 맞추는 쪽이다. CRD 만으로는 아무 일도 일어나지 않는다.
 - **Operator = CRD + Controller.** K8s 밖의 도구가 아니라 컨트롤 플레인의 연장이다.
-- Envoy **xDS 컨트롤 플레인을 직접 만들었다면** Operator 와 같은 문제를 이미 풀어 본 것이다. 전체 재구성이냐 델타냐, 버전을 어떻게 매기느냐, 무엇을 노출하느냐 같은 판단이 그대로 겹친다.
+- **CRD** 는 API 서버에 타입과 스키마를 등록하는 것, **CR** 은 그 타입의 인스턴스, **Controller** 는 CR 을 보고 현실을 맞추는 쪽이다. CRD 만으로는 아무 일도 일어나지 않는다.
+- **reconcile** 은 장부와 현실을 대조해 현실을 맞추는 일이다. 루프로 계속 돌기 때문에 멱등성이 전제다.
+- 호출 시점에 전파하는 컨트롤 플레인은 **edge-triggered**, Operator 는 **level-triggered** 다. 둘 다 재배포 없이 런타임에 반영한다는 모델은 같지만, 놓친 순간을 스스로 복구하는가에서 갈린다.
 - **istiod 와 Strimzi** 는 같은 패턴의 두 얼굴이다. 한쪽은 프록시에 push 하고, 다른 한쪽은 리소스를 만들고 Admin API 를 호출한다.
-- "Operator 기반 매니지드 서비스"는 결국 **운영 지식을 사람이 아니라 플랫폼에 넣고, 소비자에게는 단순한 인터페이스만 남기는 일**이다.
+- "Operator 기반 매니지드 서비스"는 결국 **운영 지식을 사람이 아니라 플랫폼에 넣고, 사용자에게는 단순한 인터페이스만 남기는 일**이다.
 
-직접 감을 잡고 싶다면 kubebuilder 든 Java Operator SDK 든 CRD 하나 만들어서 reconcile 에 로그만 찍어 보면 된다. CR 을 한 번 apply 했는데 reconcile 이 두세 번 호출되는 걸 보고 나면 "그래서 멱등해야 하는구나"가 머리가 아니라 손으로 이해된다.
+감을 잡고 싶다면 kubebuilder 든 Java Operator SDK 든 CRD 하나 만들어서 reconcile 에 로그만 찍어 보면 된다. CR 을 한 번 apply 했는데 reconcile 이 두세 번 호출되는 걸 보고 나면 "그래서 멱등해야 하는구나"가 머리가 아니라 손으로 이해된다.
