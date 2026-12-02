@@ -1,0 +1,84 @@
+<svg preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 330" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif">
+  <rect width="880" height="330" fill="#fbfbfa"/>
+
+  <!-- 1. JVM -->
+  <rect x="24" y="96" width="166" height="104" rx="5" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="107" y="120" font-size="13" font-weight="700" fill="#1c1917" text-anchor="middle">Java Application</text>
+  <rect x="40" y="132" width="134" height="52" rx="4" fill="#ffffff" stroke="#6366f1" stroke-width="1.5"/>
+  <text x="107" y="152" font-size="11" font-weight="600" fill="#3730a3" text-anchor="middle">OTel Java Agent</text>
+  <text x="107" y="168" font-size="10" fill="#78716c" text-anchor="middle">바이트코드 계측</text>
+  <text x="107" y="180" font-size="10" fill="#78716c" text-anchor="middle">JVM · HTTP · JDBC</text>
+  <circle cx="38" cy="90" r="11" fill="#1c1917"/>
+  <text x="38" y="95" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+
+  <!-- arrow 1 -->
+  <line x1="190" y1="148" x2="252" y2="148" stroke="#44403c" stroke-width="2"/>
+  <polygon points="258,148 248,143 248,153" fill="#44403c"/>
+  <text x="221" y="138" font-size="10" font-weight="600" fill="#1c1917" text-anchor="middle">OTLP</text>
+  <text x="221" y="166" font-size="10" fill="#78716c" text-anchor="middle">gRPC 4317</text>
+  <text x="221" y="178" font-size="10" fill="#78716c" text-anchor="middle">(push)</text>
+  <circle cx="221" cy="112" r="11" fill="#1c1917"/>
+  <text x="221" y="117" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+
+  <!-- 3. Collector -->
+  <rect x="258" y="78" width="214" height="140" rx="5" fill="#fde68a" stroke="#44403c" stroke-width="1.5"/>
+  <text x="365" y="100" font-size="13" font-weight="700" fill="#1c1917" text-anchor="middle">OTel Collector</text>
+  <rect x="272" y="112" width="60" height="44" rx="3" fill="#ffffff" stroke="#b45309" stroke-width="1.2"/>
+  <text x="302" y="130" font-size="9" font-weight="600" fill="#78350f" text-anchor="middle">receivers</text>
+  <text x="302" y="144" font-size="9" fill="#78716c" text-anchor="middle">otlp</text>
+  <rect x="338" y="112" width="60" height="44" rx="3" fill="#ffffff" stroke="#b45309" stroke-width="1.2"/>
+  <text x="368" y="126" font-size="9" font-weight="600" fill="#78350f" text-anchor="middle">processors</text>
+  <text x="368" y="139" font-size="9" fill="#78716c" text-anchor="middle">batch</text>
+  <text x="368" y="151" font-size="9" fill="#78716c" text-anchor="middle">resource</text>
+  <rect x="404" y="112" width="58" height="44" rx="3" fill="#ffffff" stroke="#b45309" stroke-width="1.2"/>
+  <text x="433" y="130" font-size="9" font-weight="600" fill="#78350f" text-anchor="middle">exporters</text>
+  <text x="433" y="144" font-size="9" fill="#78716c" text-anchor="middle">prometheus</text>
+  <line x1="332" y1="134" x2="336" y2="134" stroke="#b45309" stroke-width="1.2"/>
+  <line x1="398" y1="134" x2="402" y2="134" stroke="#b45309" stroke-width="1.2"/>
+  <text x="365" y="180" font-size="10" fill="#78350f" text-anchor="middle">수집 · 가공 · 중계를 분리하는 지점</text>
+  <text x="365" y="196" font-size="10" fill="#78716c" text-anchor="middle">앱 재배포 없이 라우팅 변경 가능</text>
+  <circle cx="272" cy="72" r="11" fill="#1c1917"/>
+  <text x="272" y="77" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+
+  <!-- arrow 2: scrape (pull) -->
+  <line x1="542" y1="148" x2="478" y2="148" stroke="#15803d" stroke-width="2"/>
+  <polygon points="472,148 482,143 482,153" fill="#15803d"/>
+  <text x="508" y="138" font-size="10" font-weight="600" fill="#15803d" text-anchor="middle">scrape</text>
+  <text x="508" y="166" font-size="10" fill="#78716c" text-anchor="middle">:8889/metrics</text>
+  <text x="508" y="178" font-size="10" fill="#78716c" text-anchor="middle">(pull)</text>
+  <circle cx="508" cy="112" r="11" fill="#1c1917"/>
+  <text x="508" y="117" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+
+  <!-- 5. Prometheus -->
+  <rect x="542" y="96" width="156" height="104" rx="5" fill="#fecaca" stroke="#44403c" stroke-width="1.5"/>
+  <text x="620" y="120" font-size="13" font-weight="700" fill="#1c1917" text-anchor="middle">Prometheus</text>
+  <text x="620" y="142" font-size="10" fill="#7f1d1d" text-anchor="middle">TSDB 저장</text>
+  <text x="620" y="158" font-size="10" fill="#7f1d1d" text-anchor="middle">PromQL 질의</text>
+  <text x="620" y="178" font-size="10" fill="#78716c" text-anchor="middle">pull 모델이 기본</text>
+  <circle cx="556" cy="90" r="11" fill="#1c1917"/>
+  <text x="556" y="95" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+
+  <!-- arrow 3 -->
+  <line x1="698" y1="148" x2="754" y2="148" stroke="#44403c" stroke-width="2"/>
+  <polygon points="760,148 750,143 750,153" fill="#44403c"/>
+  <text x="726" y="138" font-size="10" fill="#78716c" text-anchor="middle">PromQL</text>
+
+  <!-- 6. Grafana -->
+  <rect x="760" y="96" width="96" height="104" rx="5" fill="#ccfbf1" stroke="#44403c" stroke-width="1.5"/>
+  <text x="808" y="130" font-size="13" font-weight="700" fill="#1c1917" text-anchor="middle">Grafana</text>
+  <text x="808" y="152" font-size="10" fill="#115e59" text-anchor="middle">대시보드</text>
+  <text x="808" y="168" font-size="10" fill="#115e59" text-anchor="middle">알림</text>
+  <circle cx="774" cy="90" r="11" fill="#1c1917"/>
+  <text x="774" y="95" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
+
+  <!-- push / pull boundary -->
+  <line x1="516" y1="42" x2="516" y2="252" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <text x="380" y="36" font-size="11" font-weight="600" fill="#b45309" text-anchor="middle">push 구간 — 앱이 보낸다</text>
+  <text x="690" y="36" font-size="11" font-weight="600" fill="#15803d" text-anchor="middle">pull 구간 — Prometheus 가 가져간다</text>
+
+  <!-- bottom note -->
+  <rect x="24" y="266" width="832" height="34" rx="4" fill="#f5f5f4" stroke="#a8a29e" stroke-width="1.2" stroke-dasharray="5 4"/>
+  <text x="440" y="288" font-size="11" fill="#1c1917" text-anchor="middle">Collector 가 push 와 pull 의 경계를 흡수한다 — 앱은 OTLP 만 알고, Prometheus 는 scrape 만 안다</text>
+
+  <text x="24" y="322" font-size="10" fill="#a8a29e">그림 1. Java Agent 에서 Grafana 까지의 전체 경로</text>
+</svg>

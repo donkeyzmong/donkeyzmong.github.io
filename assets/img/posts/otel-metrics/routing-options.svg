@@ -1,0 +1,91 @@
+<svg preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 440" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif">
+  <rect width="880" height="440" fill="#fbfbfa"/>
+
+  <!-- Option A -->
+  <text x="24" y="34" font-size="12" font-weight="700" fill="#15803d">A. Collector 의 prometheus exporter + Prometheus scrape</text>
+  <text x="24" y="50" font-size="10" fill="#78716c">권장. pull 모델이 유지되므로 up · staleness 가 정상 동작한다</text>
+
+  <rect x="24" y="62" width="120" height="48" rx="4" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="84" y="82" font-size="11" fill="#1c1917" text-anchor="middle">Java + Agent</text>
+  <text x="84" y="98" font-size="9" fill="#78716c" text-anchor="middle">otel.metrics.exporter=otlp</text>
+
+  <line x1="144" y1="86" x2="196" y2="86" stroke="#b45309" stroke-width="2"/>
+  <polygon points="202,86 192,81 192,91" fill="#b45309"/>
+  <text x="170" y="78" font-size="9" font-weight="600" fill="#b45309" text-anchor="middle">push</text>
+  <text x="170" y="102" font-size="9" fill="#78716c" text-anchor="middle">4317</text>
+
+  <rect x="202" y="62" width="130" height="48" rx="4" fill="#fde68a" stroke="#44403c" stroke-width="1.5"/>
+  <text x="267" y="82" font-size="11" fill="#1c1917" text-anchor="middle">Collector</text>
+  <text x="267" y="98" font-size="9" fill="#78350f" text-anchor="middle">exporter: prometheus</text>
+
+  <line x1="400" y1="86" x2="338" y2="86" stroke="#15803d" stroke-width="2"/>
+  <polygon points="332,86 342,81 342,91" fill="#15803d"/>
+  <text x="369" y="78" font-size="9" font-weight="600" fill="#15803d" text-anchor="middle">pull</text>
+  <text x="369" y="102" font-size="9" fill="#78716c" text-anchor="middle">:8889</text>
+
+  <rect x="400" y="62" width="120" height="48" rx="4" fill="#fecaca" stroke="#44403c" stroke-width="1.5"/>
+  <text x="460" y="82" font-size="11" fill="#1c1917" text-anchor="middle">Prometheus</text>
+  <text x="460" y="98" font-size="9" fill="#78716c" text-anchor="middle">scrape_configs</text>
+
+  <rect x="556" y="62" width="150" height="48" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="631" y="82" font-size="10" font-weight="600" fill="#166534" text-anchor="middle">up 메트릭 · staleness</text>
+  <text x="631" y="98" font-size="10" fill="#166534" text-anchor="middle">정상 동작</text>
+
+  <!-- divider -->
+  <line x1="24" y1="134" x2="856" y2="134" stroke="#e7e5e4" stroke-width="1.5"/>
+
+  <!-- Option B -->
+  <text x="24" y="166" font-size="12" font-weight="700" fill="#b45309">B. Collector 의 otlphttp exporter + Prometheus OTLP receiver</text>
+  <text x="24" y="182" font-size="10" fill="#78716c">OTLP 를 끝까지 유지. 다만 push 이므로 Prometheus 의 pull 기반 기능을 잃는다</text>
+
+  <rect x="24" y="194" width="120" height="48" rx="4" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="84" y="214" font-size="11" fill="#1c1917" text-anchor="middle">Java + Agent</text>
+  <text x="84" y="230" font-size="9" fill="#78716c" text-anchor="middle">otel.metrics.exporter=otlp</text>
+
+  <line x1="144" y1="218" x2="196" y2="218" stroke="#b45309" stroke-width="2"/>
+  <polygon points="202,218 192,213 192,223" fill="#b45309"/>
+  <text x="170" y="210" font-size="9" font-weight="600" fill="#b45309" text-anchor="middle">push</text>
+
+  <rect x="202" y="194" width="130" height="48" rx="4" fill="#fde68a" stroke="#44403c" stroke-width="1.5"/>
+  <text x="267" y="214" font-size="11" fill="#1c1917" text-anchor="middle">Collector</text>
+  <text x="267" y="230" font-size="9" fill="#78350f" text-anchor="middle">exporter: otlphttp</text>
+
+  <line x1="332" y1="218" x2="394" y2="218" stroke="#b45309" stroke-width="2"/>
+  <polygon points="400,218 390,213 390,223" fill="#b45309"/>
+  <text x="366" y="210" font-size="9" font-weight="600" fill="#b45309" text-anchor="middle">push</text>
+  <text x="366" y="234" font-size="9" fill="#78716c" text-anchor="middle">/api/v1/otlp</text>
+
+  <rect x="400" y="194" width="120" height="48" rx="4" fill="#fecaca" stroke="#44403c" stroke-width="1.5"/>
+  <text x="460" y="214" font-size="11" fill="#1c1917" text-anchor="middle">Prometheus</text>
+  <text x="460" y="230" font-size="9" fill="#78716c" text-anchor="middle">OTLP receiver</text>
+
+  <rect x="556" y="194" width="190" height="48" rx="4" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="651" y="214" font-size="10" font-weight="600" fill="#78350f" text-anchor="middle">up 메트릭 없음</text>
+  <text x="651" y="230" font-size="10" fill="#78350f" text-anchor="middle">staleness 처리 안 됨</text>
+
+  <!-- divider -->
+  <line x1="24" y1="266" x2="856" y2="266" stroke="#e7e5e4" stroke-width="1.5"/>
+
+  <!-- Option C -->
+  <text x="24" y="298" font-size="12" font-weight="700" fill="#78716c">C. Agent 의 prometheus exporter 를 직접 scrape (Collector 없음)</text>
+  <text x="24" y="314" font-size="10" fill="#78716c">가장 단순하지만 파드마다 scrape 대상이 늘고, 가공·라우팅을 할 지점이 없다</text>
+
+  <rect x="24" y="326" width="140" height="48" rx="4" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="94" y="346" font-size="11" fill="#1c1917" text-anchor="middle">Java + Agent</text>
+  <text x="94" y="362" font-size="9" fill="#78716c" text-anchor="middle">exporter=prometheus :9464</text>
+
+  <line x1="296" y1="350" x2="170" y2="350" stroke="#15803d" stroke-width="2"/>
+  <polygon points="164,350 174,345 174,355" fill="#15803d"/>
+  <text x="233" y="342" font-size="9" font-weight="600" fill="#15803d" text-anchor="middle">pull</text>
+  <text x="233" y="366" font-size="9" fill="#78716c" text-anchor="middle">파드마다 직접</text>
+
+  <rect x="296" y="326" width="120" height="48" rx="4" fill="#fecaca" stroke="#44403c" stroke-width="1.5"/>
+  <text x="356" y="346" font-size="11" fill="#1c1917" text-anchor="middle">Prometheus</text>
+  <text x="356" y="362" font-size="9" fill="#78716c" text-anchor="middle">서비스 디스커버리</text>
+
+  <rect x="452" y="326" width="294" height="48" rx="4" fill="#f5f5f4" stroke="#a8a29e" stroke-width="1.5"/>
+  <text x="599" y="346" font-size="10" fill="#1c1917" text-anchor="middle">트레이스 · 로그로 확장할 때 결국 Collector 가 필요해진다</text>
+  <text x="599" y="362" font-size="10" fill="#78716c" text-anchor="middle">초기 PoC 나 단일 서비스에만 적합</text>
+
+  <text x="24" y="412" font-size="10" fill="#a8a29e">그림 2. Prometheus 까지 메트릭을 보내는 세 가지 경로</text>
+</svg>

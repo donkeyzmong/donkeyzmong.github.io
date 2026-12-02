@@ -1,0 +1,39 @@
+<svg preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif">
+  <rect width="880" height="300" fill="#fbfbfa"/>
+
+  <text x="24" y="34" font-size="12" font-weight="700" fill="#1c1917">OTel 규약과 Prometheus 규약의 변환</text>
+  <text x="24" y="52" font-size="10" fill="#78716c">두 표준의 명명 규칙이 다르므로 어딘가에서 반드시 변환이 일어난다. 그 지점을 알아야 PromQL 을 쓸 수 있다.</text>
+
+  <!-- OTel side -->
+  <rect x="24" y="72" width="300" height="150" rx="5" fill="#e0e7ff" stroke="#44403c" stroke-width="1.5"/>
+  <text x="174" y="94" font-size="12" font-weight="700" fill="#3730a3" text-anchor="middle">OTel 측 (Agent 가 보내는 것)</text>
+  <text x="40" y="120" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#1c1917">jvm.memory.used</text>
+  <text x="40" y="140" font-size="10" fill="#78716c">unit: By</text>
+  <text x="40" y="160" font-size="10" fill="#78716c">attributes:</text>
+  <text x="52" y="176" font-size="10" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#1c1917">jvm.memory.type = heap</text>
+  <text x="52" y="192" font-size="10" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#1c1917">service.name = order-api</text>
+  <text x="40" y="212" font-size="10" fill="#78716c">점 구분 · 단위는 메타데이터</text>
+
+  <!-- arrow -->
+  <line x1="324" y1="147" x2="400" y2="147" stroke="#44403c" stroke-width="2"/>
+  <polygon points="406,147 396,142 396,152" fill="#44403c"/>
+  <text x="365" y="134" font-size="10" font-weight="600" fill="#1c1917" text-anchor="middle">변환</text>
+  <text x="365" y="166" font-size="9" fill="#78716c" text-anchor="middle">prometheus exporter</text>
+  <text x="365" y="178" font-size="9" fill="#78716c" text-anchor="middle">또는 OTLP receiver</text>
+
+  <!-- Prometheus side -->
+  <rect x="406" y="72" width="330" height="150" rx="5" fill="#fecaca" stroke="#44403c" stroke-width="1.5"/>
+  <text x="571" y="94" font-size="12" font-weight="700" fill="#7f1d1d" text-anchor="middle">Prometheus 측 (PromQL 로 보이는 것)</text>
+  <text x="422" y="120" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#1c1917">jvm_memory_used_bytes</text>
+  <text x="422" y="142" font-size="10" fill="#78716c">labels:</text>
+  <text x="434" y="158" font-size="10" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#1c1917">jvm_memory_type="heap"</text>
+  <text x="434" y="174" font-size="10" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#1c1917">job="otel-collector"</text>
+  <text x="422" y="194" font-size="10" fill="#78716c">밑줄 구분 · 단위가 이름에 붙는다</text>
+  <text x="422" y="212" font-size="10" fill="#7f1d1d">service.name 은 target_info 로 분리된다</text>
+
+  <!-- warning band -->
+  <rect x="24" y="238" width="832" height="34" rx="4" fill="#fef3c7" stroke="#b45309" stroke-width="1.2"/>
+  <text x="440" y="260" font-size="11" fill="#78350f" text-anchor="middle">주의: 대시보드를 만들 때는 변환된 이름으로 질의해야 한다. jvm.memory.used 로는 조회되지 않는다.</text>
+
+  <text x="24" y="292" font-size="10" fill="#a8a29e">그림 3. 메트릭 이름과 속성의 변환</text>
+</svg>
